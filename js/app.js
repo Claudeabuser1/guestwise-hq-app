@@ -1,9 +1,11 @@
 // Guestwise HQ: screens, routing and actions. All text from the database goes through esc().
 import { createStore } from './store.js';
 import { areaProgress, count, openByPriority, phaseProgress, subtasksOf, topLevel } from './progress.js';
+import { challengeDays, clock, dayKey, hm, tally } from './work.js';
+import { VAPID_PUBLIC_KEY } from './config.js';
 
 const app = document.getElementById('app');
-let store, me, data, query = '', startIdx = 0, editing = false, confirmDelete = null, busy = false;
+let store, me, data, query = '', startIdx = 0, editing = false, confirmDelete = null, busy = false, pickType = null;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const first = (name) => String(name || '').split(/[\s@]/)[0];
@@ -18,6 +20,7 @@ const I = {
   plan: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  flame: '<path d="M12 21c-4 0-7-2.7-7-6.5 0-3.3 2.4-5.4 4-7.5.4 1.8 1.4 3 2.6 3.6C11.4 7.4 12.6 5 15 3c.3 3 4 5.6 4 10.5 0 4.3-3 7.5-7 7.5Z"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -45,6 +48,39 @@ const myAreas = () => data.areas.filter((a) => a.owner === me.id).sort((a, b) =>
 const areaName = (id) => data.areas.find((a) => a.id === id)?.name ?? 'Utan område';
 const phaseName = (p) => (p === 'launch' ? 'Lansering' : 'Tillväxt');
 
+// ---------- work timer (Hormozi) ----------
+const challenger = () => !!data.challenge && !!data.members.find((m) => m.email?.toLowerCase() === me.email?.toLowerCase())?.challenge;
+const running = () => data.sessions.find((x) => !x.ended_at);
+const typeName = (id) => data.types.find((t) => t.id === id)?.name ?? 'Övrigt';
+const todayMinutes = () => tally(data.sessions).get(dayKey(Date.now()))?.minutes ?? 0;
+const dayNumber = () => challengeDays(data.challenge, new Map()).findIndex((d) => d.when === 'today') + 1; // 0 = outside the 30 days
+function chosenType() {
+  const r = running();
+  if (r) return r.type_id;
+  if (pickType && data.types.some((t) => t.id === pickType)) return pickType;
+  return [...data.sessions].reverse().find((x) => x.type_id)?.type_id ?? data.types[0]?.id ?? null;
+}
+function timerCard(cls) {
+  const r = running(), goal = data.challenge.goal_minutes, today = todayMinutes(), current = chosenType();
+  return `<section class="panel timer ${cls}" aria-labelledby="timer-h">
+    <div class="panel-head"><h2 id="timer-h">Timer${current ? ' · ' + esc(typeName(current)) : ''}</h2><span class="meta">${r ? '<span class="running-dot" aria-hidden="true"></span>Pågår' : 'Pausad'}</span></div>
+    <p class="digits num" data-tick="clock" role="timer" aria-live="off">${clock(r ? Date.now() - Date.parse(r.started_at) : 0)}</p>
+    <p class="timer-sub num">Idag <span data-tick="today">${hm(today)}</span> av ${goal / 60} h</p>
+    <div class="bar" role="img" aria-label="Dagens mål"><i data-tick="bar" style="--p:${Math.min(1, today / goal)}"></i></div>
+    <div class="timer-acts">${r ? '<button class="btn primary" data-act="work-stop">Pausa</button>' : `<button class="btn primary" data-act="work-start" ${current ? '' : 'disabled'}>Starta</button>`}</div>
+    ${data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`
+      : '<p class="meta">Lägg till vad som räknas som jobb på <a href="#/hormozi">Hormozi-sidan</a>.</p>'}
+  </section>`;
+}
+// keeps the running clock, today's total and the bar live without redrawing the page
+setInterval(() => {
+  if (!data?.sessions || !running()) return;
+  const r = running(), today = todayMinutes();
+  document.querySelectorAll('[data-tick="clock"]').forEach((el) => { el.textContent = clock(Date.now() - Date.parse(r.started_at)); });
+  document.querySelectorAll('[data-tick="today"]').forEach((el) => { el.textContent = hm(today); });
+  document.querySelectorAll('[data-tick="bar"]').forEach((el) => { el.style.setProperty('--p', Math.min(1, today / data.challenge.goal_minutes)); });
+}, 1000);
+
 async function refresh() { data = await store.load(); render(); }
 async function act(fn, ok) {
   if (busy) return; busy = true;
@@ -60,11 +96,12 @@ function shell(name, body) {
   const nav = [
     link('oversikt', '#/', 'Översikt', 'home'),
     link('uppgifter', '#/uppgifter', 'Uppgifter', 'list', `<span class="count num">${open}</span>`),
+    challenger() ? link('hormozi', '#/hormozi', 'Hormozi', 'flame') : '',
     link('mitt', '#/mitt', 'Mitt', 'me'),
     link('planeraren', '#/planeraren', 'Planeraren', 'plan'),
     link('installningar', '#/installningar', 'Inställningar', 'gear'),
   ];
-  const tabs = nav.map((n) => n.replace(/<span class="count[^<]*<\/span>/, ''));
+  const tabs = nav.slice(0, -1).filter(Boolean).map((n) => n.replace(/<span class="count[^<]*<\/span>/, '')); // Inställningar sits in the phone's top bar
   const other = data.members.find((m) => m.email !== me.email);
   return `<a class="skip" href="#main">Hoppa till innehållet</a><div class="shell">
     <aside class="side">
@@ -77,7 +114,7 @@ function shell(name, body) {
         <form class="search" role="search" data-form="search"><label class="vh" for="q">Sök uppgifter</label>${icon('search')}<input id="q" name="q" type="search" placeholder="Sök bland uppgifterna…" value="${esc(query)}" autocomplete="off"></form>
         <div class="who"><span class="avatar" aria-hidden="true">${esc(first(me.name).slice(0, 1).toUpperCase())}</span><span>${esc(first(me.name))}</span><button class="btn text small" data-act="signout">Logga ut</button></div>
       </header>
-      <header class="mobile-top"><a class="brand" href="#/" aria-label="Guestwise HQ" translate="no">${BRAND}<small>HQ</small></a><button class="btn text small" data-act="signout">Logga ut</button></header>
+      <header class="mobile-top"><a class="brand" href="#/" aria-label="Guestwise HQ" translate="no">${BRAND}<small>HQ</small></a><a class="btn text small" href="#/installningar" aria-label="Inställningar">${icon('gear')}</a></header>
       <main class="canvas" id="main">${store.demo ? '<p class="demo-note">Demoläge: allt sparas bara på den här enheten tills appen kopplas till Supabase (se SETUP.md).</p>' : ''}${body}</main>
     </div>
     <nav class="tabbar" aria-label="Huvudmeny, mobil">${tabs.join('')}</nav>
@@ -133,10 +170,22 @@ function home() {
   }).join('');
   const otherPhase = focus === 'launch' ? 'growth' : 'launch';
   const other = phaseProgress(data.tasks.filter((t) => !t.owner), areas, otherPhase);
+  const week = topLevel(shared()).filter((t) => t.done && t.done_at && Date.now() - Date.parse(t.done_at) < 7 * 864e5).length;
+  const ch = challenger();
+  const nextRun = h < 7 ? '07:00' : h < 13 ? '13:00' : 'i morgon 07:00';
+  const day = ch ? dayNumber() : 0;
+  const kpi = (label, value, unit = '', extra = '') => `<div class="panel kpi"><small><span>${label}</span>${extra}</small><b class="num">${value}${unit ? `<span>${unit}</span>` : ''}</b></div>`;
+  const kpis = `<div class="kpis">
+    ${kpi(phaseName(focus), `${main.pct} %`, `${main.done} av ${main.total} klara`)}
+    ${ch ? kpi('Idag jobbat', `<span data-tick="today" style="font-size:inherit;color:inherit;margin:0">${hm(todayMinutes())}</span>`, `av ${data.challenge.goal_minutes / 60} h`) : kpi('Klara senaste 7 dagarna', week, 'uppgifter')}
+    ${ch ? kpi('Klara senaste 7 dagarna', week, 'uppgifter') : kpi('Öppna uppgifter', open.length)}
+    ${ch ? kpi('Hormozi', day ? `Dag ${day}` : 'Klar', day ? `${data.challenge.days - day} kvar` : '') : kpi('Planeraren kör', nextRun)}
+  </div>`;
 
   return shell('oversikt', `
     <div class="title-row"><div><h1>${hello}, ${esc(first(me.name))}</h1><p class="sub">${esc(dateFmt.format(new Date()))}</p></div>
       <a class="btn primary" href="#/ny">Ny uppgift</a></div>
+    ${kpis}
     <div class="grid">
       <section class="panel mainbar s8" aria-labelledby="main-h">
         <div class="panel-head"><h2 id="main-h">${phaseName(focus)}${focus === 'launch' ? ' · våren 2027' : ''}</h2><a href="#/uppgifter">Alla uppgifter</a></div>
@@ -145,7 +194,7 @@ function home() {
         <p class="finding">${next ? `Viktigast nu: <b>${esc(next.title)}</b>` : 'Inga öppna uppgifter.'}</p>
         ${lastDone ? `<p class="last"><span>Senast klart:</span><a href="#/uppgift/${lastDone.id}">${esc(lastDone.title)}</a><span>${lastDone.done_by ? '· ' + esc(first(lastDone.done_by)) : ''} · ${esc(dayFmt.format(new Date(lastDone.done_at)))}</span></p>` : ''}
       </section>
-      ${startCard(openFocus.length ? openFocus : open)}
+      ${ch ? timerCard('s4') : startCard(openFocus.length ? openFocus : open)}
       <section class="panel s6" aria-labelledby="areas-h">
         <div class="panel-head"><h2 id="areas-h">Delar av bolaget</h2></div>
         <div class="areas">
@@ -157,7 +206,8 @@ function home() {
         <div class="panel-head"><h2 id="next-h">Näst på tur</h2><a href="#/uppgifter">Visa alla ${open.length}</a></div>
         ${open.length ? `<ul class="rows">${open.slice(0, 5).map((t) => taskRow(t)).join('')}</ul>` : '<p class="empty">Inget öppet. Lägg till en uppgift eller låt planeraren föreslå.</p>'}
       </section>
-      <section class="panel s12" aria-labelledby="plan-h">
+      ${ch ? startCard(openFocus.length ? openFocus : open) : ''}
+      <section class="panel ${ch ? 's8' : 's12'}" aria-labelledby="plan-h">
         <div class="panel-head"><h2 id="plan-h">Planeraren</h2><a href="#/planeraren">Logg och inställningar</a></div>
         ${run ? `<div class="note"><span class="avatar" aria-hidden="true" style="background:var(--accent-soft);color:#ffb99f">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><span class="when">${esc(shortFmt.format(new Date(run.ran_at)))}</span></div>`
           : '<p class="empty">Planeraren har inte kört än. Den kör 07:00 och 13:00, eller tryck Planera nu.</p>'}
@@ -325,6 +375,63 @@ function planner() {
     </div>`);
 }
 
+function hormozi() {
+  if (!challenger()) return home();
+  const ch = data.challenge, days = tally(data.sessions), list = challengeDays(ch, days);
+  const today = list.find((d) => d.when === 'today');
+  const done = list.filter((d) => d.when !== 'future');
+  const full = done.filter((d) => d.pct >= 1).length;
+  const total = done.reduce((a, d) => a + d.minutes, 0);
+  let streak = 0; for (const d of [...done].reverse()) { if (d.pct >= 1) streak++; else if (d.when === 'past') break; }
+  const todayKey = dayKey(Date.now());
+  const byType = [...(days.get(todayKey)?.byType ?? new Map())].sort((a, b) => b[1] - a[1]);
+  const todays = data.sessions.filter((x) => dayKey(x.started_at) === todayKey).reverse();
+  const timeFmt = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' });
+  const kpi = (label, value, unit = '') => `<div class="panel kpi"><small><span>${label}</span></small><b class="num">${value}${unit ? `<span>${unit}</span>` : ''}</b></div>`;
+  return shell('hormozi', `
+    <div class="title-row"><div><h1>Hormozi-utmaningen</h1><p class="sub">${ch.goal_minutes / 60} timmar jobb om dagen i ${ch.days} dagar${today ? ` · dag ${today.n} av ${ch.days}` : ''}</p></div></div>
+    <div class="kpis">
+      ${kpi('Idag', `<span data-tick="today" style="font-size:inherit;color:inherit;margin:0">${hm(todayMinutes())}</span>`, `av ${ch.goal_minutes / 60} h`)}
+      ${kpi('Dagar med 12 h', full, `av ${done.length}`)}
+      ${kpi('I rad', streak, streak === 1 ? 'dag' : 'dagar')}
+      ${kpi('Totalt', Math.floor(total / 60), `h · snitt ${hm(done.length ? total / done.length : 0)}`)}
+    </div>
+    <div class="grid top-aligned">
+      ${timerCard('s7')}
+      <section class="panel s5" aria-labelledby="split-h">
+        <div class="panel-head"><h2 id="split-h">Idag per aktivitet</h2></div>
+        ${byType.length ? `<div class="split">${byType.map(([id, m]) => `<div class="ar"><span>${esc(typeName(id))}</span><span class="n num">${hm(m)}</span><div class="bar"><i style="--p:${Math.min(1, m / ch.goal_minutes)}"></i></div></div>`).join('')}</div>`
+          : '<p class="empty">Inget jobb loggat idag än. Välj vad du gör och tryck Starta.</p>'}
+      </section>
+      <section class="panel s12" aria-labelledby="days-h">
+        <div class="panel-head"><h2 id="days-h">${ch.days} dagar</h2><span class="meta">Fylld ruta = ${ch.goal_minutes / 60} h</span></div>
+        <div class="days">${list.map((d) => `<div class="day ${d.when}${d.pct >= 1 ? ' full' : ''}" style="--p:${d.pct}" title="${esc(d.key)}"><i></i><span class="num">${d.n}</span><span class="num">${d.when === 'future' ? '' : Math.floor(d.minutes / 60) + ' h'}</span></div>`).join('')}</div>
+      </section>
+      <section class="panel s6" aria-labelledby="sess-h">
+        <div class="panel-head"><h2 id="sess-h">Dagens pass</h2></div>
+        ${todays.length ? `<ul class="rows">${todays.map((x) => `<li class="row" style="grid-template-columns:1fr auto auto;align-items:center"><div class="t"><b>${esc(typeName(x.type_id))}</b><span class="meta num">${timeFmt.format(new Date(x.started_at))}–${x.ended_at ? timeFmt.format(new Date(x.ended_at)) : 'nu'}</span></div><span class="side-n num">${hm(((x.ended_at ? Date.parse(x.ended_at) : Date.now()) - Date.parse(x.started_at)) / 60e3)}</span><button class="btn text small" data-act="session-delete" data-id="${x.id}" aria-label="Ta bort passet">Ta bort</button></li>`).join('')}</ul>`
+          : '<p class="meta">Inga pass idag.</p>'}
+      </section>
+      <section class="panel s6" aria-labelledby="types-h">
+        <div class="panel-head"><h2 id="types-h">Det här räknas som jobb</h2></div>
+        <ul class="rows">${data.types.map((t) => `<li class="row" style="grid-template-columns:1fr auto;align-items:center"><span>${esc(t.name)}</span><button class="btn text small" data-act="type-delete" data-id="${t.id}" aria-label="Ta bort ${esc(t.name)}">Ta bort</button></li>`).join('')}</ul>
+        <form class="inline-add" data-form="type"><label class="vh" for="new-type">Ny aktivitet</label><input class="input" id="new-type" name="name" placeholder="T.ex. Gym, Läsa…" maxlength="40" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
+      </section>
+    </div>`);
+}
+
+// ---------- push notifications ----------
+const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); return Uint8Array.from(atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error(/iPhone|iPad/.test(navigator.userAgent) ? 'Lägg först till appen på hemskärmen (Dela → Lägg till på hemskärmen) och öppna den därifrån.' : 'Den här webbläsaren kan inte ta emot notiser.');
+  }
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notiser är avstängda för appen. Slå på dem i telefonens inställningar.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC_KEY) }));
+  await store.savePush(sub.toJSON());
+}
+
 // ---------- settings (this device only) ----------
 const GLASS_KEY = 'gw-hq-glass';
 const glassNow = () => Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glass')) * 100) || 0;
@@ -341,6 +448,17 @@ function settings() {
         </div>
         <p class="meta" style="margin-top:10px">0 % är helt mörkt och platt. Högre värden gör panelerna genomskinliga och suddiga, som glas.</p>
       </section>
+      <section class="panel s6" aria-labelledby="push-h">
+        <div class="panel-head"><h2 id="push-h">Notiser</h2><span class="meta">${'Notification' in window && Notification.permission === 'granted' ? 'På' : 'Av'}</span></div>
+        <p class="meta">Påminnelser om uppgifter 07:15 och 13:15${challenger() ? ', och från Hormozi-timern: efter 2 timmar utan paus och efter 1 timme utan jobb (07–22)' : ''}.</p>
+        <div class="acts" style="margin-top:14px"><button class="btn primary" data-act="push-on">${'Notification' in window && Notification.permission === 'granted' ? 'Koppla den här enheten igen' : 'Slå på notiser på den här enheten'}</button></div>
+        <p class="meta" style="margin-top:10px">På iPhone: lägg först till appen på hemskärmen och öppna den därifrån.</p>
+      </section>
+      <section class="panel s6" aria-labelledby="acc-h">
+        <div class="panel-head"><h2 id="acc-h">Konto</h2></div>
+        <p class="meta">Inloggad som ${esc(me.email)}</p>
+        <div class="acts" style="margin-top:14px"><button class="btn" data-act="signout">Logga ut</button></div>
+      </section>
     </div>`);
 }
 
@@ -349,9 +467,9 @@ function render() {
   const r = route();
   if (r.name !== 'uppgift') { editing = false; confirmDelete = null; }
   const html = r.name === 'uppgifter' ? tasks(r.params) : r.name === 'uppgift' ? detail(r.id) : r.name === 'ny' ? newTask(r.params)
-    : r.name === 'mitt' ? personal() : r.name === 'planeraren' ? planner() : r.name === 'installningar' ? settings() : home();
+    : r.name === 'mitt' ? personal() : r.name === 'planeraren' ? planner() : r.name === 'installningar' ? settings() : r.name === 'hormozi' ? hormozi() : home();
   app.innerHTML = html;
-  const titles = { oversikt: 'Översikt', uppgifter: 'Uppgifter', uppgift: 'Uppgift', ny: 'Ny uppgift', mitt: 'Mitt', planeraren: 'Planeraren', installningar: 'Inställningar' };
+  const titles = { oversikt: 'Översikt', uppgifter: 'Uppgifter', uppgift: 'Uppgift', ny: 'Ny uppgift', mitt: 'Mitt', planeraren: 'Planeraren', installningar: 'Inställningar', hormozi: 'Hormozi' };
   document.title = `${titles[r.name] ?? 'Översikt'} – Guestwise HQ`;
 }
 
@@ -398,6 +516,12 @@ app.addEventListener('click', (e) => {
     act(async () => { await store.deleteTask(t.id); confirmDelete = null; location.hash = t.parent_id ? `#/uppgift/${t.parent_id}` : t.owner ? '#/mitt' : '#/uppgifter'; }, 'Borttagen');
   } else if (a === 'delete-goal') act(() => store.deleteArea(b.dataset.id), 'Målet togs bort');
   else if (a === 'focus') act(() => store.updateSettings({ focus_phase: b.dataset.v }), 'Sparat');
+  else if (a === 'work-start') act(() => store.startWork(chosenType()), 'Timern går');
+  else if (a === 'work-stop') act(() => store.stopWork(), 'Pausad, tiden är sparad');
+  else if (a === 'work-type') { pickType = b.dataset.id; if (running()) { if (running().type_id !== b.dataset.id) act(() => store.startWork(b.dataset.id), `Bytt till ${typeName(b.dataset.id)}`); } else render(); }
+  else if (a === 'session-delete') { if (confirm('Ta bort passet? Tiden räknas inte längre.')) act(() => store.deleteSession(b.dataset.id), 'Passet togs bort'); }
+  else if (a === 'type-delete') act(() => store.deleteType(b.dataset.id), 'Borttagen');
+  else if (a === 'push-on') act(enablePush, 'Notiser är på för den här enheten');
   else if (a === 'plan') {
     b.disabled = true; b.textContent = 'Planerar… upp till två minuter';
     act(async () => { const r = await store.planNow(); toast(r.summary || 'Klart'); });
@@ -430,6 +554,7 @@ app.addEventListener('submit', (e) => {
     act(() => store.addTask({ title: v.title.trim(), owner: me.id, area_id: f.dataset.area || null, priority: Date.now() % 1e9 }), 'Tillagd');
   } else if (kind === 'goal') act(() => store.addArea({ name: v.name.trim(), owner: me.id, phase: 'launch' }), 'Målet skapat');
   else if (kind === 'brief') act(() => store.updateSettings({ brief: v.brief }), 'Sparat');
+  else if (kind === 'type') act(() => store.addType(v.name.trim(), data.types.length), 'Tillagd');
 });
 
 // ---------- start ----------
