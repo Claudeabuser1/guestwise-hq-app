@@ -5,7 +5,7 @@ import { backfill, challengeDays, clock, dayKey, hm, tally } from './work.js';
 import { VAPID_PUBLIC_KEY } from './config.js';
 
 const app = document.getElementById('app');
-let store, me, data, query = '', startIdx = 0, editing = false, confirmDelete = null, busy = false, pickType = null;
+let store, me, data, query = '', startIdx = 0, editing = false, confirmDelete = null, busy = false, pickType = null, editTypes = false;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const first = (name) => String(name || '').split(/[\s@]/)[0];
@@ -72,7 +72,9 @@ function timerCard(cls) {
     ${typeChips(current)}
   </section>`;
 }
-const typeChips = (current) => data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`
+const typeChips = (current) => data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => editTypes
+    ? `<button class="chip" data-act="type-delete" data-id="${t.id}" aria-label="Ta bort ${esc(t.name)}">${esc(t.name)} <span aria-hidden="true">✕</span></button>`
+    : `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}<button class="btn text small" data-act="types-edit">${editTypes ? 'Klar' : 'Ändra'}</button></div>`
   : '<p class="meta">Lägg till vad som räknas som jobb på <a href="#/hormozi">Hormozi-sidan</a>.</p>';
 const addTime = () => `<form class="inline-add addtime" data-form="addtime"><span class="meta">Glömde timern?</span>
   <label class="vh" for="at-h">Timmar</label><input class="input num" id="at-h" name="h" type="number" inputmode="numeric" min="0" max="23" placeholder="h">
@@ -577,7 +579,8 @@ app.addEventListener('click', (e) => {
   else if (a === 'work-stop') act(() => store.stopWork(), 'Pausad, tiden är sparad');
   else if (a === 'work-type') { pickType = b.dataset.id; if (running()) { if (running().type_id !== b.dataset.id) act(() => store.startWork(b.dataset.id), `Bytt till ${typeName(b.dataset.id)}`); } else render(); }
   else if (a === 'session-delete') { if (confirm('Ta bort passet? Tiden räknas inte längre.')) act(() => store.deleteSession(b.dataset.id), 'Passet togs bort'); }
-  else if (a === 'type-delete') act(() => store.deleteType(b.dataset.id), 'Borttagen');
+  else if (a === 'types-edit') { editTypes = !editTypes; render(); }
+  else if (a === 'type-delete') { if (confirm(`Ta bort ${typeName(b.dataset.id)}? Tiden du redan loggat räknas fortfarande.`)) act(() => store.deleteType(b.dataset.id), 'Borttagen'); }
   else if (a === 'push-on') act(enablePush, 'Notiser är på för den här enheten');
   else if (a === 'plan') {
     b.disabled = true; b.textContent = 'Planerar… upp till två minuter';
