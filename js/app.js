@@ -68,8 +68,24 @@ function timerCard(cls) {
     <p class="timer-sub num">Idag <span data-tick="today">${hm(today)}</span> av ${goal / 60} h</p>
     <div class="bar" role="img" aria-label="Dagens mål"><i data-tick="bar" style="--p:${Math.min(1, today / goal)}"></i></div>
     <div class="timer-acts">${r ? '<button class="btn primary" data-act="work-stop">Pausa</button>' : `<button class="btn primary" data-act="work-start" ${current ? '' : 'disabled'}>Starta</button>`}</div>
-    ${data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`
-      : '<p class="meta">Lägg till vad som räknas som jobb på <a href="#/hormozi">Hormozi-sidan</a>.</p>'}
+    ${typeChips(current)}
+  </section>`;
+}
+const typeChips = (current) => data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`
+  : '<p class="meta">Lägg till vad som räknas som jobb på <a href="#/hormozi">Hormozi-sidan</a>.</p>';
+// one segment per goal hour, filled as the day's minutes add up
+const hourFill = (i, today) => Math.min(1, Math.max(0, today / 60 - i));
+function dayHero() {
+  const r = running(), goal = data.challenge.goal_minutes, today = todayMinutes(), current = chosenType(), day = dayNumber();
+  return `<section class="hero" aria-labelledby="hero-h">
+    <p class="meta">Hormozi · ${day ? `dag ${day} av ${data.challenge.days}` : 'utmaningen är klar'}</p>
+    <h2 class="hero-n num" id="hero-h"><span data-tick="today">${hm(today)}</span><small>av ${goal / 60} timmar idag</small></h2>
+    <div class="hours" data-tick="hours" role="img" aria-label="${Math.floor(today / 60)} av ${goal / 60} timmar">${Array.from({ length: goal / 60 }, (_, i) => `<i><b style="--f:${hourFill(i, today)}"></b></i>`).join('')}</div>
+    <div class="hero-row">
+      <div class="pilltimer">${r ? '<span class="running-dot" aria-hidden="true"></span>' : ''}<span>${current ? esc(typeName(current)) : 'Välj aktivitet'}</span><span class="t num" data-tick="clock" role="timer" aria-live="off">${clock(r ? Date.now() - Date.parse(r.started_at) : 0)}</span>
+        ${r ? '<button class="btn primary" data-act="work-stop">Pausa</button>' : `<button class="btn primary" data-act="work-start" ${current ? '' : 'disabled'}>Starta</button>`}</div>
+      ${typeChips(current)}
+    </div>
   </section>`;
 }
 // keeps the running clock, today's total and the bar live without redrawing the page
@@ -78,6 +94,7 @@ setInterval(() => {
   const r = running(), today = todayMinutes();
   document.querySelectorAll('[data-tick="clock"]').forEach((el) => { el.textContent = clock(Date.now() - Date.parse(r.started_at)); });
   document.querySelectorAll('[data-tick="today"]').forEach((el) => { el.textContent = hm(today); });
+  document.querySelectorAll('[data-tick="hours"] b').forEach((el, i) => { el.style.setProperty('--f', hourFill(i, today)); });
   document.querySelectorAll('[data-tick="bar"]').forEach((el) => { el.style.setProperty('--p', Math.min(1, today / data.challenge.goal_minutes)); });
 }, 1000);
 
@@ -170,22 +187,11 @@ function home() {
   }).join('');
   const otherPhase = focus === 'launch' ? 'growth' : 'launch';
   const other = phaseProgress(data.tasks.filter((t) => !t.owner), areas, otherPhase);
-  const week = topLevel(shared()).filter((t) => t.done && t.done_at && Date.now() - Date.parse(t.done_at) < 7 * 864e5).length;
   const ch = challenger();
-  const nextRun = h < 7 ? '07:00' : h < 13 ? '13:00' : 'i morgon 07:00';
-  const day = ch ? dayNumber() : 0;
-  const kpi = (label, value, unit = '', extra = '') => `<div class="panel kpi"><small><span>${label}</span>${extra}</small><b class="num">${value}${unit ? `<span>${unit}</span>` : ''}</b></div>`;
-  const kpis = `<div class="kpis">
-    ${kpi(phaseName(focus), `${main.pct} %`, `${main.done} av ${main.total} klara`)}
-    ${ch ? kpi('Idag jobbat', `<span data-tick="today" style="font-size:inherit;color:inherit;margin:0">${hm(todayMinutes())}</span>`, `av ${data.challenge.goal_minutes / 60} h`) : kpi('Klara senaste 7 dagarna', week, 'uppgifter')}
-    ${ch ? kpi('Klara senaste 7 dagarna', week, 'uppgifter') : kpi('Öppna uppgifter', open.length)}
-    ${ch ? kpi('Hormozi', day ? `Dag ${day}` : 'Klar', day ? `${data.challenge.days - day} kvar` : '') : kpi('Planeraren kör', nextRun)}
-  </div>`;
-
   return shell('oversikt', `
     <div class="title-row"><div><h1>${hello}, ${esc(first(me.name))}</h1><p class="sub">${esc(dateFmt.format(new Date()))}</p></div>
       <a class="btn primary" href="#/ny">Ny uppgift</a></div>
-    ${kpis}
+    ${ch ? dayHero() : ''}
     <div class="grid">
       <section class="panel mainbar s8" aria-labelledby="main-h">
         <div class="panel-head"><h2 id="main-h">${phaseName(focus)}${focus === 'launch' ? ' · våren 2027' : ''}</h2><a href="#/uppgifter">Alla uppgifter</a></div>
@@ -194,7 +200,7 @@ function home() {
         <p class="finding">${next ? `Viktigast nu: <b>${esc(next.title)}</b>` : 'Inga öppna uppgifter.'}</p>
         ${lastDone ? `<p class="last"><span>Senast klart:</span><a href="#/uppgift/${lastDone.id}">${esc(lastDone.title)}</a><span>${lastDone.done_by ? '· ' + esc(first(lastDone.done_by)) : ''} · ${esc(dayFmt.format(new Date(lastDone.done_at)))}</span></p>` : ''}
       </section>
-      ${ch ? timerCard('s4') : startCard(openFocus.length ? openFocus : open)}
+      ${startCard(openFocus.length ? openFocus : open)}
       <section class="panel s6" aria-labelledby="areas-h">
         <div class="panel-head"><h2 id="areas-h">Delar av bolaget</h2></div>
         <div class="areas">
@@ -206,10 +212,9 @@ function home() {
         <div class="panel-head"><h2 id="next-h">Näst på tur</h2><a href="#/uppgifter">Visa alla ${open.length}</a></div>
         ${open.length ? `<ul class="rows">${open.slice(0, 5).map((t) => taskRow(t)).join('')}</ul>` : '<p class="empty">Inget öppet. Lägg till en uppgift eller låt planeraren föreslå.</p>'}
       </section>
-      ${ch ? startCard(openFocus.length ? openFocus : open) : ''}
-      <section class="panel ${ch ? 's8' : 's12'}" aria-labelledby="plan-h">
+      <section class="panel s12" aria-labelledby="plan-h">
         <div class="panel-head"><h2 id="plan-h">Planeraren</h2><a href="#/planeraren">Logg och inställningar</a></div>
-        ${run ? `<div class="note"><span class="avatar" aria-hidden="true" style="background:var(--accent-soft);color:#ffb99f">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><span class="when">${esc(shortFmt.format(new Date(run.ran_at)))}</span></div>`
+        ${run ? `<div class="note"><span class="avatar" aria-hidden="true" style="background:var(--accent-soft);color:var(--accent)">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><span class="when">${esc(shortFmt.format(new Date(run.ran_at)))}</span></div>`
           : '<p class="empty">Planeraren har inte kört än. Den kör 07:00 och 13:00, eller tryck Planera nu.</p>'}
       </section>
     </div>`);
