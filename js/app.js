@@ -1,7 +1,7 @@
 // Guestwise HQ: screens, routing and actions. All text from the database goes through esc().
 import { createStore } from './store.js';
 import { areaProgress, count, moveTo, openByPriority, phaseProgress, subtasksOf, topLevel } from './progress.js';
-import { challengeDays, clock, dayKey, hm, tally } from './work.js';
+import { backfill, challengeDays, clock, dayKey, hm, tally } from './work.js';
 import { VAPID_PUBLIC_KEY } from './config.js';
 
 const app = document.getElementById('app');
@@ -74,6 +74,10 @@ function timerCard(cls) {
 }
 const typeChips = (current) => data.types.length ? `<div class="chips" role="group" aria-label="Vad du jobbar med">${data.types.map((t) => `<button class="chip" aria-pressed="${t.id === current}" data-act="work-type" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`
   : '<p class="meta">Lägg till vad som räknas som jobb på <a href="#/hormozi">Hormozi-sidan</a>.</p>';
+const addTime = () => `<form class="inline-add addtime" data-form="addtime"><span class="meta">Glömde timern?</span>
+  <label class="vh" for="at-h">Timmar</label><input class="input num" id="at-h" name="h" type="number" inputmode="numeric" min="0" max="23" placeholder="h">
+  <label class="vh" for="at-m">Minuter</label><input class="input num" id="at-m" name="m" type="number" inputmode="numeric" min="0" max="59" placeholder="min">
+  <button class="btn small" type="submit">Lägg till tid</button></form>`;
 // one segment per goal hour, filled as the day's minutes add up
 const hourFill = (i, today) => Math.min(1, Math.max(0, today / 60 - i));
 function dayHero() {
@@ -87,6 +91,7 @@ function dayHero() {
         ${r ? '<button class="btn primary" data-act="work-stop">Pausa</button>' : `<button class="btn primary" data-act="work-start" ${current ? '' : 'disabled'}>Starta</button>`}</div>
       ${typeChips(current)}
     </div>
+    ${addTime()}
   </section>`;
 }
 // keeps the running clock, today's total and the bar live without redrawing the page
@@ -417,6 +422,7 @@ function hormozi() {
       </section>
       <section class="panel s6" aria-labelledby="sess-h">
         <div class="panel-head"><h2 id="sess-h">Dagens pass</h2></div>
+        ${addTime()}
         ${todays.length ? `<ul class="rows">${todays.map((x) => `<li class="row" style="grid-template-columns:1fr auto auto;align-items:center"><div class="t"><b>${esc(typeName(x.type_id))}</b><span class="meta num">${timeFmt.format(new Date(x.started_at))}–${x.ended_at ? timeFmt.format(new Date(x.ended_at)) : 'nu'}</span></div><span class="side-n num">${hm(((x.ended_at ? Date.parse(x.ended_at) : Date.now()) - Date.parse(x.started_at)) / 60e3)}</span><button class="btn text small" data-act="session-delete" data-id="${x.id}" aria-label="Ta bort passet">Ta bort</button></li>`).join('')}</ul>`
           : '<p class="meta">Inga pass idag.</p>'}
       </section>
@@ -585,7 +591,10 @@ app.addEventListener('submit', (e) => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
   const kind = f.dataset.form;
-  if (kind === 'search') { query = v.q || ''; go('#/uppgifter'); }
+  if (kind === 'addtime') {
+    const min = (+v.h || 0) * 60 + (+v.m || 0);
+    if (min > 0) act(() => store.addSession({ type_id: chosenType(), ...backfill(min, data.sessions) }), `${hm(min)} tillagt`);
+  } else if (kind === 'search') { query = v.q || ''; go('#/uppgifter'); }
   else if (kind === 'new') {
     const mineMode = f.dataset.mine === '1';
     const pool = topLevel(mineMode ? mine() : shared()).filter((t) => !t.done).map((t) => t.priority);

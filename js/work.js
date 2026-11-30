@@ -36,3 +36,10 @@ export function challengeDays(ch, days, now = Date.now()) {
 
 export const hm = (min) => { const t = Math.floor(min); return `${Math.floor(t / 60)} h ${t % 60} m`; };
 export const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return [s / 3600, (s % 3600) / 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':'); };
+// a forgotten block of work, logged afterwards: it ends now (or where the running timer began) and never reaches back past midnight
+export function backfill(minutes, sessions, now = Date.now()) {
+  const r = sessions.find((x) => !x.ended_at);
+  const end = r ? Math.min(now, Date.parse(r.started_at)) : now;
+  const midnight = new Date(end).setHours(0, 0, 0, 0);
+  return { started_at: new Date(Math.max(midnight, end - minutes * 60e3)).toISOString(), ended_at: new Date(end).toISOString() };
+}

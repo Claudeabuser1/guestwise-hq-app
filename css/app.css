@@ -172,6 +172,8 @@ textarea.input { resize: vertical; }
 .form .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .inline-add { display: flex; gap: 8px; margin-top: 10px; }
 .inline-add .input { min-height: 36px; padding: 6px 12px; font-size: 16px; }
+.addtime { align-items: center; flex-wrap: wrap; margin-top: 0; }
+.addtime .input { width: 76px; }
 
 .err { color: var(--danger); font-size: 14px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; background: var(--text); color: var(--ground); padding: 10px 16px; border-radius: 999px; font-size: 15px; font-weight: 500; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .6); transition: opacity .2s, transform .2s var(--ease); z-index: 30; pointer-events: none; }
