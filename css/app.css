@@ -10,13 +10,14 @@
   --accent: #ff6a3d; --on-accent: #1a0a04; --accent-soft: #3a2219;
   --danger: #ff8a7a;
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --display: "Inter Tight", var(--ui);
+  --key-ledge: #050505; --card-ledge: #0e0e10; --key-light: rgb(255 255 255 / .16);
   --r-panel: 22px; --r-inner: 12px; --pad: 22px; --gap: 20px;
   --ease: cubic-bezier(.2, .7, .2, 1);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root { --ground: #f2f2f7; --surface: #fff; --raised: #e9e9ee; --track: #d1d1d6; --rule: rgb(0 0 0 / .08); --control: #d1d1d6;
-    --text: #1c1c1e; --muted: #636366; --meta: #6e6e73; --accent: #c4410f; --on-accent: #fff; --accent-soft: #fde4da; --danger: #c41e1e; color-scheme: light; }
+    --text: #1c1c1e; --muted: #636366; --meta: #6e6e73; --accent: #c4410f; --on-accent: #fff; --accent-soft: #fde4da; --danger: #c41e1e; --key-ledge: #b4b4bc; --card-ledge: #d8d8de; --key-light: rgb(255 255 255 / .95); color-scheme: light; }
 }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
@@ -280,3 +281,22 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   .hours { gap: 4px; } .hours i { height: 30px; border-radius: 6px; }
   .pilltimer { width: 100%; } .pilltimer .btn { margin-left: auto; }
 }
+
+/* ---------- game layer: every control is a raised key with a ledge, cards sit on a slab, wells are sunken ---------- */
+.btn:not(.primary):not(.text), .chip, .nav a[aria-current="page"] { border: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 86%, #fff) 0%, var(--raised) 55%, color-mix(in srgb, var(--raised) 90%, #000) 100%);
+  box-shadow: inset 0 1px 0 var(--key-light), inset 0 -2px 0 rgb(0 0 0 / .1), 0 3px 0 var(--key-ledge), 0 7px 12px -6px rgb(0 0 0 / .45);
+  transform: translateY(-2px); transition: transform .08s, box-shadow .08s, filter .15s; }
+.btn:not(.primary):not(.text):hover, .chip:hover { filter: brightness(1.08); }
+.btn:not(.primary):not(.text):active, .chip:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--key-light), inset 0 2px 5px rgb(0 0 0 / .18), 0 0 0 var(--key-ledge); }
+.chip[aria-pressed="true"] { --ledge: color-mix(in srgb, var(--text) 55%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 85%, #fff) 0%, var(--text) 55%, color-mix(in srgb, var(--text) 88%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 -2px 0 rgb(0 0 0 / .15), 0 3px 0 var(--ledge), 0 7px 12px -6px rgb(0 0 0 / .45); }
+.btn.danger:not(.text) { color: var(--danger); }
+.check { box-shadow: 0 2px 0 var(--key-ledge), inset 0 1px 0 var(--key-light); }
+.panel, .start, .hero, .demo-note { box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 5px 0 var(--card-ledge), 0 16px 30px -16px rgb(0 0 0 / .55); }
+.pilltimer, .bar, .hours i { box-shadow: inset 0 2px 4px rgb(0 0 0 / .28); }
+.bar > i, .hours b { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff) 0%, var(--accent) 50%, color-mix(in srgb, var(--accent) 85%, #000) 100%); }
+/* Pausa keeps the raised key but drops the orange glow */
+.btn.primary[data-act="work-stop"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(0 0 0 / .12), 0 4px 0 var(--ledge), 0 7px 12px -6px rgb(0 0 0 / .45); }
+.btn.primary[data-act="work-stop"]:active { box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), inset 0 2px 6px rgb(0 0 0 / .2), 0 0 0 var(--ledge); }
