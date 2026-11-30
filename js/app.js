@@ -225,7 +225,7 @@ function home() {
       <section class="panel s12" aria-labelledby="plan-h">
         <div class="panel-head"><h2 id="plan-h">Planeraren</h2><a href="#/planeraren">Logg och inställningar</a></div>
         ${run ? `<div class="note"><span class="avatar" aria-hidden="true" style="background:var(--accent-soft);color:var(--accent)">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><span class="when">${esc(shortFmt.format(new Date(run.ran_at)))}</span></div>`
-          : '<p class="empty">Planeraren har inte kört än. Den kör 07:00 och 13:00, eller tryck Planera nu.</p>'}
+          : '<p class="empty">Planeraren har inte kört än. Den kör varje kväll 21:30, eller tryck Planera nu.</p>'}
       </section>
     </div>`);
 }
@@ -357,13 +357,28 @@ function personal() {
     </div>`);
 }
 
+// the planner's latest questions (one run's batch shares one asked_at); answers go to the next evening's run
+function questionsPanel() {
+  const qs = data.questions ?? [], last = qs.at(-1)?.asked_at, batch = qs.filter((q) => q.asked_at === last);
+  if (!batch.length) return '';
+  const left = batch.filter((q) => !q.answer).length;
+  return `<section class="panel s12" aria-labelledby="q-h">
+    <div class="panel-head"><h2 id="q-h">Planeraren undrar</h2><span class="meta">${left ? `${left} ${left === 1 ? 'obesvarad' : 'obesvarade'} · läses 21:30` : 'Allt besvarat, tack!'}</span></div>
+    <ul class="rows">${batch.map((q, i) => `<li class="row" style="grid-template-columns:1fr"><form class="form" data-form="answer" data-id="${q.id}">
+      <label for="q-${i}"><b>${esc(q.question)}</b></label>
+      <textarea class="input" id="q-${i}" name="answer" rows="2" maxlength="2000" placeholder="Ditt svar…">${esc(q.answer ?? '')}</textarea>
+      <div class="acts">${q.answered_by ? `<span class="meta">Svar från ${esc(q.answered_by)}</span>` : ''}<button class="btn small" type="submit">Spara svar</button></div>
+    </form></li>`).join('')}</ul>
+  </section>`;
+}
 function planner() {
   const s = data.settings;
   const runs = data.runs;
   return shell('planeraren', `
-    <div class="title-row"><div><h1>Planeraren</h1><p class="sub">AI som går igenom planen 07:00 och 13:00. Den lägger till uppgifter och sorterar dem, men tar aldrig bort något och bockar aldrig av.</p></div>
+    <div class="title-row"><div><h1>Planeraren</h1><p class="sub">AI som går igenom planen varje kväll 21:30. Den lägger till uppgifter och sorterar dem, men tar aldrig bort något och bockar aldrig av.</p></div>
       <button class="btn primary" data-act="plan" ${busy ? 'disabled' : ''}>Planera nu</button></div>
     <div class="grid top-aligned">
+      ${questionsPanel()}
       <section class="panel s8" aria-labelledby="log-h">
         <div class="panel-head"><h2 id="log-h">Logg</h2><span class="meta num">${runs.length} körningar</span></div>
         ${runs.length ? `<ul class="rows">${runs.map((r) => `<li class="row" style="grid-template-columns:1fr auto">
@@ -616,6 +631,7 @@ app.addEventListener('submit', (e) => {
   } else if (kind === 'mine-task') {
     act(() => store.addTask({ title: v.title.trim(), owner: me.id, area_id: f.dataset.area || null, priority: Date.now() % 1e9 }), 'Tillagd');
   } else if (kind === 'goal') act(() => store.addArea({ name: v.name.trim(), owner: me.id, phase: 'launch' }), 'Målet skapat');
+  else if (kind === 'answer') act(() => store.answerQuestion(f.dataset.id, v.answer.trim()), 'Svaret är sparat');
   else if (kind === 'brief') act(() => store.updateSettings({ brief: v.brief }), 'Sparat');
   else if (kind === 'type') act(() => store.addType(v.name.trim(), data.types.length), 'Tillagd');
 });

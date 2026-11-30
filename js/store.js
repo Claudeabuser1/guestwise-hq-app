@@ -20,7 +20,7 @@ function supabaseStore(sb) {
     async isMember() { return ok(await sb.rpc('is_member')) === true; },
     async load() {
       const since = new Date(Date.now() - 400 * 864e5).toISOString();
-      const [settings, areas, tasks, runs, members, challenge, types, sessions] = await Promise.all([
+      const [settings, areas, tasks, runs, members, challenge, types, sessions, questions] = await Promise.all([
         sb.from('settings').select('focus_phase, brief').single(),
         sb.from('areas').select('id, owner, name, phase, position').order('position'),
         sb.from('tasks').select(FIELDS),
@@ -29,8 +29,9 @@ function supabaseStore(sb) {
         sb.from('challenges').select('start_date, days, goal_minutes').maybeSingle(),
         sb.from('work_types').select('id, name, position').order('position'),
         sb.from('work_sessions').select('id, type_id, started_at, ended_at').gte('started_at', since).order('started_at'),
+        sb.from('planner_questions').select('id, asked_at, question, answer, answered_by').gte('asked_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('asked_at'),
       ]);
-      return { settings: ok(settings), areas: ok(areas), tasks: ok(tasks), runs: ok(runs), members: ok(members), challenge: ok(challenge), types: ok(types), sessions: ok(sessions) };
+      return { settings: ok(settings), areas: ok(areas), tasks: ok(tasks), runs: ok(runs), members: ok(members), challenge: ok(challenge), types: ok(types), sessions: ok(sessions), questions: ok(questions) };
     },
     addTask: async (t) => ok(await sb.from('tasks').insert({ ...t, source: 'human' }).select(FIELDS).single()),
     updateTask: async (id, patch) => ok(await sb.from('tasks').update(patch).eq('id', id).select(FIELDS).single()),
@@ -45,6 +46,7 @@ function supabaseStore(sb) {
     },
     stopWork: async () => ok(await sb.from('work_sessions').update({ ended_at: new Date().toISOString() }).is('ended_at', null)),
     deleteSession: async (id) => ok(await sb.from('work_sessions').delete().eq('id', id)),
+    answerQuestion: async (id, answer) => ok(await sb.from('planner_questions').update({ answer: answer || null, answered_at: answer ? new Date().toISOString() : null, answered_by: answer ? me.name : null }).eq('id', id)),
     addSession: async (row) => ok(await sb.from('work_sessions').insert(row).select().single()),
     addType: async (name, position) => ok(await sb.from('work_types').insert({ name, position }).select().single()),
     deleteType: async (id) => ok(await sb.from('work_types').delete().eq('id', id)),
@@ -85,6 +87,7 @@ function freshDemo({ AREAS, BRIEF, TASKS }) {
     challenge: { start_date: now.toLocaleDateString('sv-SE'), days: 30, goal_minutes: 720 },
     types: ['Fotboll', 'Plugg', 'Informativ YouTube', 'Lära mig en färdighet', 'Guestwise', 'Städa rummet'].map((name, i) => ({ id: crypto.randomUUID(), name, position: i })),
     sessions: [],
+    questions: ['Vilka kvällar den här veckan kan ni jobba med Guestwise?', 'Har ni bokat någon visning med ett kafé än?'].map((question) => ({ id: crypto.randomUUID(), asked_at: now.toISOString(), question, answer: null, answered_by: null })),
   };
 }
 
@@ -122,6 +125,7 @@ function demoStore(seed) {
     async startWork(type_id) { const t = new Date().toISOString(); db.sessions.forEach((x) => { x.ended_at ??= t; }); const row = { id: crypto.randomUUID(), type_id, started_at: t, ended_at: null }; db.sessions.push(row); save(); return row; },
     async stopWork() { const t = new Date().toISOString(); db.sessions.forEach((x) => { x.ended_at ??= t; }); save(); },
     async deleteSession(id) { db.sessions = db.sessions.filter((x) => x.id !== id); save(); },
+    async answerQuestion(id, answer) { const q = db.questions.find((x) => x.id === id); Object.assign(q, { answer: answer || null, answered_by: answer ? ME.name : null }); save(); },
     async addSession(row) { const r = { id: crypto.randomUUID(), ...row }; db.sessions.push(r); save(); return r; },
     async addType(name, position) { const row = { id: crypto.randomUUID(), name, position }; db.types.push(row); save(); return row; },
     async deleteType(id) { db.types = db.types.filter((x) => x.id !== id); db.sessions.forEach((x) => { if (x.type_id === id) x.type_id = null; }); save(); },
