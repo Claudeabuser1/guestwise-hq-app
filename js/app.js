@@ -1,6 +1,6 @@
 // Guestwise HQ: screens, routing and actions. All text from the database goes through esc().
 import { createStore } from './store.js';
-import { areaProgress, count, openByPriority, phaseProgress, subtasksOf, topLevel } from './progress.js';
+import { areaProgress, count, moveTo, openByPriority, phaseProgress, subtasksOf, topLevel } from './progress.js';
 import { challengeDays, clock, dayKey, hm, tally } from './work.js';
 import { VAPID_PUBLIC_KEY } from './config.js';
 
@@ -21,6 +21,7 @@ const I = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   flame: '<path d="M12 21c-4 0-7-2.7-7-6.5 0-3.3 2.4-5.4 4-7.5.4 1.8 1.4 3 2.6 3.6C11.4 7.4 12.6 5 15 3c.3 3 4 5.6 4 10.5 0 4.3-3 7.5-7 7.5Z"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -148,10 +149,12 @@ function taskRow(t, opts = {}) {
   if (t.source === 'ai') bits.push('<span class="pill">AI</span>');
   if (subs.length) bits.push(`<span class="num">${subs.filter((s) => s.done).length}/${subs.length} delsteg</span>`);
   if (t.done && t.done_by) bits.push(`Klar · ${esc(first(t.done_by))}`);
-  return `<li class="row${t.done ? ' done' : ''}">
+  const grip = opts.sort && !t.done;
+  return `<li class="row${t.done ? ' done' : ''}${grip ? ' sortable' : ''}" data-id="${t.id}">
     <input type="checkbox" class="check" data-toggle="${t.id}" ${t.done ? 'checked' : ''} aria-label="${t.done ? 'Ångra' : 'Klar'}: ${esc(t.title)}">
     <a class="t" href="#/uppgift/${t.id}"><b>${esc(t.title)}</b>${bits.length ? `<span class="meta">${bits.join('<span aria-hidden="true">·</span>')}</span>` : ''}</a>
     <span class="side-n num">${opts.rank ? opts.rank + '.' : ''}</span>
+    ${grip ? `<button class="grip" type="button" data-grip aria-label="Flytta ${esc(t.title)}. Dra, eller använd pil upp och ner.">${icon('grip')}</button>` : ''}
   </li>`;
 }
 
@@ -235,7 +238,7 @@ function tasks(params) {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn${showDone ? '' : ' primary'}" href="${href({ done: false })}">Öppna</a><a class="btn${showDone ? ' primary' : ''}" href="${href({ done: true })}">Klara</a><a class="btn" href="#/ny${area ? '?omrade=' + encodeURIComponent(area) : ''}">Ny uppgift</a></div></div>
     <div class="chips" style="margin-bottom:16px">${chip('Alla', '')}${sharedAreas().map((a) => chip(a.name, a.id)).join('')}</div>
     <section class="panel" aria-label="${showDone ? 'Klara uppgifter' : 'Öppna uppgifter, viktigast först'}">
-      ${list.length ? `<ul class="rows">${list.map((t, i) => taskRow(t, { area: !area, rank: showDone || q ? 0 : i + 1 })).join('')}</ul>`
+      ${list.length ? `<ul class="rows">${list.map((t, i) => taskRow(t, { area: !area, rank: showDone || q ? 0 : i + 1, sort: !showDone && !q })).join('')}</ul>`
         : `<p class="empty">${q ? 'Inga uppgifter matchar sökningen.' : showDone ? 'Inget klart här än. Börja med det översta i Öppna.' : 'Inget öppet här. Bra jobbat.'}</p>`}
     </section>`);
 }
@@ -278,7 +281,7 @@ function detail(id) {
           <div class="acts"><button class="btn primary small" data-toggle-btn="${t.id}">Markera som klar</button></div></section>`}
         ${steps.length ? `<section class="panel" aria-labelledby="s-h"><div class="panel-head"><h2 id="s-h">Steg för steg</h2></div><ol class="steps">${steps.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ol></section>` : ''}
         ${t.parent_id ? '' : `<section class="panel" aria-labelledby="sub-h"><div class="panel-head"><h2 id="sub-h">Delsteg</h2>${subs.length ? `<span class="meta num">${subs.filter((s) => s.done).length} av ${subs.length} klara</span>` : ''}</div>
-          ${subs.length ? `<ul class="rows">${subs.map((s) => taskRow(s, { area: false })).join('')}</ul>` : '<p class="meta">Inga delsteg. Lägg till ett om uppgiften har flera delar.</p>'}
+          ${subs.length ? `<ul class="rows">${subs.map((s) => taskRow(s, { area: false, sort: true })).join('')}</ul>` : '<p class="meta">Inga delsteg. Lägg till ett om uppgiften har flera delar.</p>'}
           <form class="inline-add" data-form="sub" data-id="${t.id}"><label class="vh" for="sub-new">Nytt delsteg</label><input class="input" id="sub-new" name="title" placeholder="Nytt delsteg…" maxlength="200" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
         </section>`}
       </div>
@@ -323,7 +326,7 @@ function personal() {
     return `<section class="panel s6" aria-labelledby="g-${g.id}">
       <div class="panel-head"><h2 id="g-${g.id}">${esc(g.name)}</h2><span class="meta num">${p.done} av ${p.total} · ${p.pct} %</span></div>
       ${bar(p)}
-      <ul class="rows" style="margin-top:12px">${list.map((t) => taskRow(t, { area: false })).join('')}</ul>
+      <ul class="rows" style="margin-top:12px">${list.map((t) => taskRow(t, { area: false, sort: true })).join('')}</ul>
       <form class="inline-add" data-form="mine-task" data-area="${esc(g.id)}"><label class="vh" for="m-${g.id}">Ny uppgift i ${esc(g.name)}</label><input class="input" id="m-${g.id}" name="title" placeholder="Ny uppgift…" maxlength="200" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
       ${list.length ? '' : `<button class="btn text small" style="margin-top:8px" data-act="delete-goal" data-id="${esc(g.id)}">Ta bort målet</button>`}
     </section>`;
@@ -340,7 +343,7 @@ function personal() {
       ${goals.map(goalPanel).join('')}
       <section class="panel s6" aria-labelledby="loose-h">
         <div class="panel-head"><h2 id="loose-h">Utan mål</h2><span class="meta num">${count(loose).done} av ${loose.length}</span></div>
-        ${loose.length ? `<ul class="rows">${loose.map((t) => taskRow(t, { area: false })).join('')}</ul>` : '<p class="meta">Snabba saker som inte hör till ett mål.</p>'}
+        ${loose.length ? `<ul class="rows">${loose.map((t) => taskRow(t, { area: false, sort: true })).join('')}</ul>` : '<p class="meta">Snabba saker som inte hör till ett mål.</p>'}
         <form class="inline-add" data-form="mine-task" data-area=""><label class="vh" for="m-loose">Ny egen uppgift</label><input class="input" id="m-loose" name="title" placeholder="Ny uppgift…" maxlength="200" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
       </section>
       ${goals.length ? goalForm : ''}
@@ -489,6 +492,49 @@ function gate(msg) {
 }
 
 // ---------- events ----------
+// ---------- drag to reorder: hold the grip on the right of a row and drag it up or down ----------
+function saveOrder(li) {
+  const t = data.tasks.find((x) => x.id === li.dataset.id);
+  const pool = t.parent_id ? subtasksOf(data.tasks, t.parent_id) : topLevel(t.owner ? mine() : shared()).filter((x) => !x.done).sort((a, b) => a.priority - b.priority);
+  const ups = moveTo(pool, t.id, li.previousElementSibling?.dataset.id, li.nextElementSibling?.dataset.id);
+  if (ups.length) act(() => Promise.all(ups.map((u) => store.updateTask(u.id, { priority: u.priority }))));
+}
+let drag = null;
+app.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('[data-grip]');
+  if (!g || e.button > 0) return;
+  e.preventDefault();
+  const li = g.closest('li');
+  drag = { li, start: [...li.parentElement.children].indexOf(li) };
+  g.setPointerCapture(e.pointerId);
+  li.classList.add('dragging');
+});
+app.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const { li } = drag, ul = li.parentElement;
+  const over = [...ul.children].find((x) => x !== li && x.classList.contains('sortable') && (() => { const r = x.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; })());
+  if (over) { const r = over.getBoundingClientRect(); ul.insertBefore(li, e.clientY < r.top + r.height / 2 ? over : over.nextSibling); }
+  if (e.clientY < 90) scrollBy(0, -12); else if (e.clientY > innerHeight - 130) scrollBy(0, 12); // keep long lists reachable
+});
+const endDrag = () => {
+  if (!drag) return;
+  const { li, start } = drag; drag = null;
+  li.classList.remove('dragging');
+  if ([...li.parentElement.children].indexOf(li) !== start) saveOrder(li);
+};
+app.addEventListener('pointerup', endDrag);
+app.addEventListener('pointercancel', endDrag);
+app.addEventListener('keydown', (e) => {
+  const g = e.target.closest?.('[data-grip]');
+  if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const li = g.closest('li'), to = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+  if (!to?.classList.contains('sortable')) return;
+  li.parentElement.insertBefore(li, e.key === 'ArrowUp' ? to : to.nextSibling);
+  g.focus();
+  saveOrder(li);
+});
+
 app.addEventListener('input', (e) => {
   if (!e.target.matches('[data-glass]')) return;
   const v = e.target.value;
