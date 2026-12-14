@@ -22,6 +22,7 @@ const I = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   flame: '<path d="M12 21c-4 0-7-2.7-7-6.5 0-3.3 2.4-5.4 4-7.5.4 1.8 1.4 3 2.6 3.6C11.4 7.4 12.6 5 15 3c.3 3 4 5.6 4 10.5 0 4.3-3 7.5-7 7.5Z"/>',
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -122,6 +123,7 @@ function shell(name, body) {
     link('oversikt', '#/', 'Översikt', 'home'),
     link('uppgifter', '#/uppgifter', 'Uppgifter', 'list', `<span class="count num">${open}</span>`),
     challenger() ? link('hormozi', '#/hormozi', 'Hormozi', 'flame') : '',
+    link('kafeer', 'kafeer.html', 'Kaféer', 'pin'),
     link('mitt', '#/mitt', 'Mitt', 'me'),
     link('planeraren', '#/planeraren', 'Planeraren', 'plan'),
     link('installningar', '#/installningar', 'Inställningar', 'gear'),

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaféer – Guestwise HQ</title>
+
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+@font-face{font-family:"Inter Tight";font-weight:400 600;font-display:swap;src:url(fonts/inter-tight-latin.woff2) format("woff2")}
+:root{--ground:#0e0d0c;--surface:#181716;--raised:#252321;--rule:#2a2826;--text:#f3f2f0;--muted:#b4b1ab;--faint:#8f8b84;--star:#f2c94c;--rose:#ff8fb1;--peach:#ffc49b;--lilac:#b9a7ff;--sky:#8fc3ff;--grad:linear-gradient(100deg,var(--peach),var(--rose),var(--lilac),var(--sky));--ease:cubic-bezier(.2,.7,.2,1);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{background:var(--ground)}
+body{background:var(--ground);color:var(--text);font:17px/1.5 "Inter Tight",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;position:relative}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+.glow{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.glow i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.16;filter:blur(10px)}
+.glow i:nth-child(1){--c:var(--lilac);width:900px;height:640px;left:-300px;top:-260px}
+.glow i:nth-child(2){--c:var(--sky);width:760px;height:560px;right:-260px;top:420px}
+.glow i:nth-child(3){--c:var(--peach);width:700px;height:520px;left:-200px;top:1500px;opacity:.09}
+main{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:56px 20px 80px}
+h1,h2{font-weight:600;letter-spacing:-.045em;line-height:1.02;text-wrap:balance}
+em,.g{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.sub{color:var(--muted);font-size:clamp(18px,2vw,22px);letter-spacing:-.01em;line-height:1.4;max-width:34ch}
+.num{font-variant-numeric:tabular-nums}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:56px;align-items:start}.hero>div:first-child{padding-top:72px}
+.hero h1{font-size:clamp(46px,7vw,92px)}
+.hero h1 span{display:block}
+.hero .sub{margin-top:28px}
+.maps{border-radius:26px;background:var(--surface);box-shadow:0 0 0 1px var(--rule),0 40px 120px rgba(0,0,0,.5);overflow:hidden}
+.maps .in{padding:22px}
+.search{height:52px;border-radius:26px;background:var(--raised);display:flex;align-items:center;gap:12px;padding:0 20px;font-size:18px;color:var(--muted)}
+.search svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:2;flex:none}
+.tl{list-style:none;padding:0;margin-top:10px;counter-reset:t}
+.tl li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;padding:8px 10px;border-radius:14px;align-items:center}
+.tl li:first-child{background:var(--raised)}
+.tl li::before{counter-increment:t;content:counter(t);grid-row:1/3;color:var(--faint);font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+.tl b{font-weight:600;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .r{grid-column:2;font-size:14.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.tl .r strong{color:var(--text);font-weight:600}
+.st{color:var(--star);letter-spacing:1px}
+.tl .ar{grid-row:1/3;grid-column:3;color:var(--faint);font-size:14px;text-align:right}
+.mapbg{height:230px;border-top:1px solid var(--rule);background:#141312;position:relative}
+.mapbg svg{width:100%;height:100%;display:block}
+.cap{color:var(--faint);font-size:14px;margin-top:12px}
+/* funnel */
+.fun{margin-top:120px}
+.fun h2,.list-h h2{font-size:clamp(34px,4.6vw,56px)}
+.steps{list-style:none;padding:0;margin-top:44px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.steps li{padding:22px 36px 0 0;border-top:1px solid var(--rule);position:relative}
+.steps li:not(:last-child)::after{content:"→";position:absolute;right:8px;top:24px;color:var(--sky);font-size:24px;line-height:1}
+.steps b{display:block;font-size:clamp(32px,3.2vw,46px);font-weight:600;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.steps li:last-child b,.steps li:nth-last-child(2) b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.steps li:last-child{border-top-color:var(--rose)}
+.steps span{display:block;margin-top:12px;color:var(--muted);font-size:15px;line-height:1.35}
+/* list */
+.list-h{margin-top:120px;display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap}
+.list-h .sub{margin-top:16px;max-width:52ch;font-size:18px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px;align-items:center}
+.tools input{flex:1 1 240px;height:48px;padding:0 18px;border-radius:24px;border:0;background:var(--surface);box-shadow:0 0 0 1px var(--rule);font-size:16px}
+.pill{min-height:44px;padding:0 18px;border-radius:99px;border:0;background:var(--surface);box-shadow:0 0 0 1px var(--rule);color:var(--muted);cursor:pointer;font-size:15px}
+.pill:hover{color:var(--text);background:var(--raised)}
+.pill[aria-pressed=true]{background:var(--text);color:var(--ground);box-shadow:none}
+.prog{color:var(--faint);font-size:15px;margin-left:auto}
+.cards{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:14px}
+.cafe{background:var(--surface);border-radius:22px;padding:22px;box-shadow:0 0 0 1px var(--rule);display:flex;flex-direction:column;gap:14px;transition:opacity .3s,box-shadow .3s}
+.cafe.top{box-shadow:0 0 0 1px rgba(255,143,177,.45),0 20px 60px rgba(255,143,177,.06)}
+.cafe.out{opacity:.4}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.hd b{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.hd .r{grid-column:1;color:var(--muted);font-size:15px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hd .r strong{color:var(--text);font-weight:600}
+.rank{grid-row:1/3;grid-column:2;text-align:right}
+.rank big{display:block;font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.cafe.top .rank big{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rank small{color:var(--faint);font-size:12.5px}
+.tag{display:inline-block;padding:1px 10px;border-radius:99px;background:rgba(255,143,177,.16);color:var(--rose);font-size:13px;font-weight:600}
+.tag.s{background:rgba(143,195,255,.14);color:var(--sky)}
+.links{display:flex;gap:6px;flex-wrap:wrap}
+.links a{font-size:14px;color:var(--text);text-decoration:none;padding:7px 14px;border-radius:99px;background:var(--raised)}
+.links a:hover{background:#33302d}
+.addr{color:var(--faint);font-size:14px}
+.q{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--rule)}
+.q .row{display:grid;gap:6px}
+.q label,.q .lab{font-size:14px;color:var(--faint)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:36px;padding:0 14px;border-radius:99px;border:0;background:var(--raised);cursor:pointer;font-size:14px;color:var(--muted)}
+.seg button:hover{background:#33302d;color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--ground)}
+.seg button.n[aria-pressed=true]{background:#3a2a2e;color:var(--rose)}
+textarea{width:100%;min-height:44px;padding:10px 14px;border-radius:14px;border:0;background:var(--ground);box-shadow:0 0 0 1px var(--rule);font-size:16px;resize:vertical}
+details{margin-top:64px;padding-top:22px;border-top:1px solid var(--rule);color:var(--muted);font-size:16px;max-width:70ch}
+summary{cursor:pointer;color:var(--text);font-weight:600}
+details p{margin-top:10px}
+.ask{font-size:15px;color:var(--faint)}
+.ask button{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px}
+
+.mapsec{margin-top:120px}
+.legend{list-style:none;padding:0;display:flex;gap:8px 22px;flex-wrap:wrap;margin-top:24px;color:var(--muted);font-size:15px}
+.legend li{display:flex;align-items:center;gap:8px}
+.d{width:14px;height:14px;border-radius:50%;background:#6c6862;display:inline-block;box-shadow:0 0 0 2px var(--ground)}
+.d.top{background:var(--grad);box-shadow:0 0 0 2px var(--ground),0 0 14px rgba(255,143,177,.6)}
+.d.ok{background:var(--text)}
+.d.out{background:#3a3835}
+.mapbox{position:relative;margin-top:18px;height:min(640px,72vh);min-height:420px;border-radius:26px;overflow:hidden;background:#141312;box-shadow:0 0 0 1px var(--rule),0 40px 120px rgba(0,0,0,.5)}
+#map{position:absolute;inset:0;background:#141312}
+#maploading{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint)}
+.leaflet-container{font-family:"Inter Tight",system-ui,sans-serif;background:#141312}
+.leaflet-control-zoom{border:0!important;box-shadow:0 0 0 1px var(--rule)!important;border-radius:14px!important;overflow:hidden}
+.leaflet-control-zoom a{background:var(--surface)!important;color:var(--text)!important;border-color:var(--rule)!important;width:40px!important;height:40px!important;line-height:40px!important}
+.leaflet-control-attribution{background:rgba(14,13,12,.7)!important;color:var(--faint)!important;font-size:11px}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.ml{font-size:12px;color:#6f6b65;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none;letter-spacing:-.01em}
+.ml.big{font-size:13.5px;color:#8f8b84;font-weight:500}
+.pin{width:14px;height:14px;border-radius:50%;background:#6c6862;box-shadow:0 0 0 2px #141312;transition:transform .2s var(--ease)}
+.pin.ok{background:var(--text)}
+.pin.out{background:#3a3835}
+.pin.top{width:28px;height:28px;background:var(--grad);display:grid;place-items:center;color:#141312;font-size:13px;font-weight:600;box-shadow:0 0 0 2px #141312,0 0 22px rgba(255,143,177,.55)}
+.pin.sel{transform:scale(1.35)}
+.leaflet-popup-content-wrapper{background:var(--surface);color:var(--text);border-radius:20px;box-shadow:0 0 0 1px var(--rule),0 30px 80px rgba(0,0,0,.6)}
+.leaflet-popup-tip{background:var(--surface)}
+.leaflet-popup-content{margin:18px 20px;font-size:15px;line-height:1.4;width:min(300px,70vw)!important}
+.leaflet-container a.leaflet-popup-close-button{color:var(--faint);width:36px;height:36px;font-size:22px;line-height:36px}
+.pop b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;padding-right:20px}
+.pop .r{color:var(--muted);font-size:14px;margin-top:2px}
+.pop .r strong{color:var(--text)}
+.pop .rk{margin-top:8px}
+.pop .links{margin-top:12px}
+.pop .q{margin-top:14px}
+.leaflet-container .pop .links a{color:var(--text)}
+.tl li{cursor:pointer}.tl li:hover{background:var(--raised)}
+.cafe .mapbtn{border:0;font-size:14px;color:var(--text);padding:7px 14px;border-radius:99px;background:var(--raised);cursor:pointer}
+.cafe .mapbtn:hover{background:#33302d}
+@media(max-width:520px){.mapsec{margin-top:84px}}
+
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px;color:var(--faint);font-size:15px}
+.bar a{color:var(--muted);text-decoration:none;padding:10px 0}.bar a:hover{color:var(--text)}
+.done{margin-top:64px;padding:28px;border-radius:26px;background:var(--surface);box-shadow:0 0 0 1px rgba(255,143,177,.45),0 40px 120px rgba(255,143,177,.07)}
+.done h2{font-size:clamp(32px,4.4vw,52px)}
+.done ol{list-style:none;padding:0;margin-top:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;counter-reset:v}
+.done li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 12px;padding:14px;border-radius:16px;background:var(--raised)}
+.done li::before{counter-increment:v;content:counter(v);grid-row:1/5;font-size:26px;font-weight:600;letter-spacing:-.04em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.done li b{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.done li span{color:var(--muted);font-size:14.5px}
+.done li a{color:var(--text);font-size:14px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;border:0;background:var(--text);color:var(--ground);font-weight:600;font-size:16px;cursor:pointer}
+.btn:hover{background:#fff}
+.btn.ghost{background:var(--raised);color:var(--text)}.btn.ghost:hover{background:#33302d}
+.refill{margin-top:20px;padding:20px 22px;border-radius:20px;background:var(--surface);box-shadow:0 0 0 1px var(--rule);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.refill p{color:var(--muted);max-width:60ch}.refill b{color:var(--text)}
+.gatebox{max-width:520px;margin:18vh auto 0;padding:32px;border-radius:24px;background:var(--surface);box-shadow:0 0 0 1px var(--rule)}
+.gatebox h1{font-size:36px}.gatebox p{color:var(--muted);margin-top:10px}
+.who{color:var(--faint);font-size:13px;margin-top:4px}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr);gap:40px}.hero>div:first-child{padding-top:0}.steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.steps li:not(:last-child)::after{display:none}}
+@media(max-width:520px){main{padding-top:36px}.fun,.list-h{margin-top:84px}}
+@media(prefers-reduced-motion:no-preference){.hero>*{animation:rise .9s var(--ease) both}.hero>:nth-child(2){animation-delay:.25s}@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="glow"><i></i><i></i><i></i></div>
+<main>
+<div class="bar"><a href="./">← Guestwise HQ</a><span id="sync">Shared between you two</span></div>
+<div id="gate"></div>
+<div id="page" hidden>
+<section class="hero">
+<div>
+<h1><span>1 297 cafés.</span><em>Ten first visits.</em></h1>
+<p class="sub">Inner-city Stockholm, independent cafés only. The data made the first cuts. You make the last one, café by café, and the top ten sorts itself as you go.</p>
+</div>
+<div>
+<div class="maps">
+<div class="in">
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Best first customers</span></div>
+<ol class="tl" id="top"></ol>
+</div>
+</div>
+<p class="cap" id="topnote"></p>
+</div>
+</section>
+
+<section id="donesec" hidden></section>
+
+<section class="mapsec" id="mapsec">
+<div class="list-h"><div><h2>Where they <em>are</em>.</h2>
+<p class="sub">All 38 cafés on the shortlist. Click a dot to see the café and check it right there. The top ten moves as you answer.</p></div></div>
+<ul class="legend">
+<li><i class="d top"></i>Your top ten, numbered</li>
+<li><i class="d"></i>Rest of the shortlist</li>
+<li><i class="d ok"></i>Checked</li>
+<li><i class="d out"></i>Not a fit</li>
+</ul>
+<div class="mapbox"><div id="map" aria-label="Map of the 38 shortlisted cafés"></div><p id="maploading">Loading the map…</p></div>
+</section>
+
+<section class="fun">
+<h2>How 1 297 became <em>38</em>.</h2>
+<ol class="steps" id="steps"></ol>
+</section>
+
+<section>
+<div class="list-h">
+<div><h2>Check the 38.</h2>
+<p class="sub">Open each café on Google Maps and look for "Svar från ägaren" under the reviews. Then check their Instagram. Your answers are shared, so you can split the list between you.</p></div>
+</div>
+<div class="tools">
+<input type="search" id="q" placeholder="Search a café or area" aria-label="Search cafés">
+<button class="pill" id="fNot" aria-pressed="false">Not checked</button>
+<button class="pill" id="fArea" aria-pressed="false">By area</button>
+<span class="prog num" id="prog"></span>
+</div>
+<div class="cards" id="list"></div>
+<div class="refill" id="more"></div>
+</section>
+
+<details><summary>How the ranking works</summary>
+<p>Base points (max 100) from the lead data collected 30 November 2026: number of reviews (30, best at 25–150, room to grow with the NFC card), rating (25, best at 3.8–4.4), how new the café is (30) and whether it lists a phone and website (15).</p>
+<p>Your checks move it: owner rarely replies +25, replies to most −25, active Instagram +10, good fit after a visit +15. "Not a fit" takes it out. "Emailed" means the outreach script already has a draft to them in Gmail. When fewer than ten cafés are left in the running, you can add the next best from a backup list of 50 established cafés.</p>
+<p>Answers are shared: you both see the same checks on any device, saved to Guestwise HQ.</p>
+</details>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="js/kafeer.js"></script>
+</body>
+</html>
