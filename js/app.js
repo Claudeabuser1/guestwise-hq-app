@@ -129,23 +129,16 @@ function shell(name, body) {
     link('installningar', '#/installningar', 'Inställningar', 'gear'),
   ];
   const tabs = nav.slice(0, -1).filter(Boolean).map((n) => n.replace(/<span class="count[^<]*<\/span>/, '')); // Inställningar sits in the phone's top bar
-  const other = data.members.find((m) => m.email !== me.email);
-  return `<a class="skip" href="#main">Hoppa till innehållet</a><div class="shell">
-    <aside class="side">
+  const gear = `<a class="iconbtn" href="#/installningar" aria-label="Inställningar" ${name === 'installningar' ? 'aria-current="page"' : ''}>${icon('gear')}</a>`;
+  return `<a class="skip" href="#main">Hoppa till innehållet</a>
+    <header class="top">
       <a class="brand" href="#/" aria-label="Guestwise HQ" translate="no">${BRAND}<small>HQ</small></a>
-      <nav class="nav" aria-label="Huvudmeny">${nav.join('')}</nav>
-      <div class="side-foot">${other ? `<span>Delas med ${esc(first(other.name))}</span>` : ''}<span>${store.demo ? 'Demoläge' : 'Synkas mellan er'}</span></div>
-    </aside>
-    <div class="main">
-      <header class="top">
-        <form class="search" role="search" data-form="search"><label class="vh" for="q">Sök uppgifter</label>${icon('search')}<input id="q" name="q" type="search" placeholder="Sök bland uppgifterna…" value="${esc(query)}" autocomplete="off"></form>
-        <div class="who"><span class="avatar" aria-hidden="true">${esc(first(me.name).slice(0, 1).toUpperCase())}</span><span>${esc(first(me.name))}</span><button class="btn text small" data-act="signout">Logga ut</button></div>
-      </header>
-      <header class="mobile-top"><a class="brand" href="#/" aria-label="Guestwise HQ" translate="no">${BRAND}<small>HQ</small></a><a class="btn text small" href="#/installningar" aria-label="Inställningar">${icon('gear')}</a></header>
-      <main class="canvas" id="main">${store.demo ? '<p class="demo-note">Demoläge: allt sparas bara på den här enheten tills appen kopplas till Supabase (se SETUP.md).</p>' : ''}${body}</main>
-    </div>
-    <nav class="tabbar" aria-label="Huvudmeny, mobil">${tabs.join('')}</nav>
-  </div>`;
+      <nav class="nav" aria-label="Huvudmeny">${nav.slice(0, -1).join('')}</nav>
+      <div class="who">${gear}<span class="avatar" aria-hidden="true">${esc(first(me.name).slice(0, 1).toUpperCase())}</span><span>${esc(first(me.name))}</span><button class="btn text small" data-act="signout">Logga ut</button></div>
+    </header>
+    <header class="mobile-top"><a class="brand" href="#/" aria-label="Guestwise HQ" translate="no">${BRAND}<small>HQ</small></a>${gear}</header>
+    <main class="canvas" id="main">${store.demo ? '<p class="demo-note">Demoläge: allt sparas bara på den här enheten tills appen kopplas till Supabase (se SETUP.md).</p>' : ''}${body}</main>
+    <nav class="tabbar" aria-label="Huvudmeny, mobil">${tabs.join('')}</nav>`;
 }
 
 // ---------- pieces ----------
@@ -168,11 +161,11 @@ function taskRow(t, opts = {}) {
 }
 
 function startCard(list) {
-  if (!list.length) return `<section class="start s4" aria-labelledby="start-h"><span class="lbl" id="start-h">Börja här</span><p class="step">Allt i fokusfasen är klart. Byt fokus under Planeraren.</p></section>`;
+  if (!list.length) return `<section class="start" aria-labelledby="start-h"><span class="lbl g" id="start-h">Börja här</span><p class="step">Allt i fokusfasen är klart. Byt fokus under Planeraren.</p></section>`;
   const t = list[startIdx % Math.min(list.length, 5)];
   const step = t.quick_start || t.steps?.[0] || t.title;
-  return `<section class="start s4" aria-labelledby="start-h">
-    <span class="lbl" id="start-h">Börja här, några minuter</span>
+  return `<section class="start" aria-labelledby="start-h">
+    <span class="lbl g" id="start-h">Börja här, några minuter</span>
     <p class="step">${esc(step)}</p>
     <p class="for">Första steget i <a href="#/uppgift/${t.id}">${esc(t.title)}</a></p>
     <div class="acts"><a class="btn primary small" href="#/uppgift/${t.id}">Öppna uppgiften</a>${list.length > 1 ? '<button class="btn small" data-act="next-start">Visa ett annat</button>' : ''}</div>
@@ -187,49 +180,29 @@ function home() {
   const focusIds = new Set(areas.filter((a) => a.phase === focus).map((a) => a.id));
   const open = openByPriority(shared());
   const openFocus = open.filter((t) => focusIds.has(t.area_id));
-  const next = openFocus[0] ?? open[0];
   const h = new Date().getHours();
   const hello = h < 10 ? 'God morgon' : h < 17 ? 'Hej' : 'God kväll';
   const run = data.runs[0];
   const lastDone = topLevel(shared()).filter((t) => t.done && t.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at))[0];
-
-  const areaRows = (phase) => areas.filter((a) => a.phase === phase).map((a) => {
-    const p = areaProgress(shared(), a.id);
-    return `<a class="area" href="#/uppgifter?omrade=${encodeURIComponent(a.id)}"><span class="name">${esc(a.name)}</span><span class="n num">${p.done} av ${p.total}</span>${bar(p)}</a>`;
-  }).join('');
-  const otherPhase = focus === 'launch' ? 'growth' : 'launch';
-  const other = phaseProgress(data.tasks.filter((t) => !t.owner), areas, otherPhase);
-  const ch = challenger();
+  const next = (openFocus.length ? openFocus : open).slice(0, 5);
   return shell('oversikt', `
-    <div class="title-row"><div><h1>${hello}, ${esc(first(me.name))}</h1><p class="sub">${esc(dateFmt.format(new Date()))}</p></div>
-      <a class="btn primary" href="#/ny">Ny uppgift</a></div>
-    ${ch ? dayHero() : ''}
-    <div class="grid">
-      <section class="panel mainbar s8" aria-labelledby="main-h">
-        <div class="panel-head"><h2 id="main-h">${phaseName(focus)}${focus === 'launch' ? ' · våren 2027' : ''}</h2><a href="#/uppgifter">Alla uppgifter</a></div>
-        <div class="big"><span class="pct num">${main.pct} %</span><span class="of num">${main.done} av ${main.total} uppgifter klara</span></div>
-        ${bar(main)}
-        <p class="finding">${next ? `Viktigast nu: <b>${esc(next.title)}</b>` : 'Inga öppna uppgifter.'}</p>
-        ${lastDone ? `<p class="last"><span>Senast klart:</span><a href="#/uppgift/${lastDone.id}">${esc(lastDone.title)}</a><span>${lastDone.done_by ? '· ' + esc(first(lastDone.done_by)) : ''} · ${esc(dayFmt.format(new Date(lastDone.done_at)))}</span></p>` : ''}
-      </section>
+    <section class="hello" aria-labelledby="hello-h">
+      <h1 id="hello-h">${hello}, ${esc(first(me.name))}.<br><em>${phaseName(focus)} ${main.pct} % klar.</em></h1>
+      <p class="sub num">${esc(dateFmt.format(new Date()))} · ${main.done} av ${main.total} uppgifter klara${focus === 'launch' ? ' inför lanseringen' : ''}.</p>
+      ${bar(main)}
+      ${lastDone ? `<p class="last">Senast klart: <a href="#/uppgift/${lastDone.id}">${esc(lastDone.title)}</a>${lastDone.done_by ? ' · ' + esc(first(lastDone.done_by)) : ''} · ${esc(dayFmt.format(new Date(lastDone.done_at)))}</p>` : ''}
+      <div class="acts"><a class="btn primary" href="#/ny">Ny uppgift</a><a class="btn" href="#/uppgifter">Alla uppgifter</a></div>
+    </section>
+    ${challenger() ? dayHero() : ''}
+    <div class="duo">
       ${startCard(openFocus.length ? openFocus : open)}
-      <section class="panel s6" aria-labelledby="areas-h">
-        <div class="panel-head"><h2 id="areas-h">Delar av bolaget</h2></div>
-        <div class="areas">
-          <p class="group-label">${phaseName(focus)}</p>${areaRows(focus)}
-          <p class="group-label">${otherPhase === 'growth' ? 'Efter lansering' : 'Lansering'} · <span class="num">${other.done} av ${other.total}</span></p>${areaRows(otherPhase)}
-        </div>
+      <section class="panel" aria-labelledby="next-h">
+        <div class="panel-head"><h2 id="next-h">Näst på tur</h2><a href="#/uppgifter">Alla ${open.length}</a></div>
+        ${next.length ? `<ul class="rows">${next.map((t) => taskRow(t)).join('')}</ul>` : '<p class="empty">Inget öppet. Lägg till en uppgift eller låt planeraren föreslå.</p>'}
       </section>
-      <section class="panel s6" aria-labelledby="next-h">
-        <div class="panel-head"><h2 id="next-h">Näst på tur</h2><a href="#/uppgifter">Visa alla ${open.length}</a></div>
-        ${open.length ? `<ul class="rows">${open.slice(0, 5).map((t) => taskRow(t)).join('')}</ul>` : '<p class="empty">Inget öppet. Lägg till en uppgift eller låt planeraren föreslå.</p>'}
-      </section>
-      <section class="panel s12" aria-labelledby="plan-h">
-        <div class="panel-head"><h2 id="plan-h">Planeraren</h2><a href="#/planeraren">Logg och inställningar</a></div>
-        ${run ? `<div class="note"><span class="avatar" aria-hidden="true" style="background:var(--accent-soft);color:var(--accent)">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><span class="when">${esc(shortFmt.format(new Date(run.ran_at)))}</span></div>`
-          : '<p class="empty">Planeraren har inte kört än. Den kör varje kväll 21:30, eller tryck Planera nu.</p>'}
-      </section>
-    </div>`);
+    </div>
+    ${run ? `<section class="section" aria-labelledby="plan-h"><h2 id="plan-h">Planeraren säger</h2>
+      <div class="panel note"><span class="avatar" aria-hidden="true">AI</span><p>${esc(run.ok ? run.summary : `Körningen misslyckades: ${run.error}`)}</p><a class="when" href="#/planeraren">${esc(shortFmt.format(new Date(run.ran_at)))}</a></div></section>` : ''}`);
 }
 
 function tasks(params) {
@@ -241,11 +214,16 @@ function tasks(params) {
   list = showDone ? list.sort((a, b) => (b.done_at || '').localeCompare(a.done_at || '')) : list.sort((a, b) => a.priority - b.priority);
   const c = count(all);
   const href = (o) => { const p = new URLSearchParams(); if (o.area ?? area) p.set('omrade', o.area ?? area); if (o.done ?? showDone) p.set('visa', 'klara'); const s = p.toString(); return '#/uppgifter' + (s ? '?' + s : ''); };
-  const chip = (label, a) => `<a class="chip" role="button" aria-pressed="${area === a}" href="${href({ area: a })}" style="display:inline-flex;align-items:center;text-decoration:none">${esc(label)}</a>`;
+  const n = (a) => topLevel(shared()).filter((t) => !t.done && (!a || t.area_id === a)).length;
+  const chip = (label, a) => `<a class="chip" role="button" aria-pressed="${area === a}" href="${href({ area: a })}">${esc(label)}<small class="num">${n(a)}</small></a>`;
   return shell('uppgifter', `
     <div class="title-row"><div><h1>Uppgifter</h1><p class="sub num">${c.total - c.done} öppna · ${c.done} klara${q ? ` · sökning: ”${esc(query)}”` : ''}</p></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn${showDone ? '' : ' primary'}" href="${href({ done: false })}">Öppna</a><a class="btn${showDone ? ' primary' : ''}" href="${href({ done: true })}">Klara</a><a class="btn" href="#/ny${area ? '?omrade=' + encodeURIComponent(area) : ''}">Ny uppgift</a></div></div>
-    <div class="chips" style="margin-bottom:16px">${chip('Alla', '')}${sharedAreas().map((a) => chip(a.name, a.id)).join('')}</div>
+      <a class="btn primary" href="#/ny${area ? '?omrade=' + encodeURIComponent(area) : ''}">Ny uppgift</a></div>
+    <div class="toolbar">
+      <form class="search" role="search" data-form="search"><label class="vh" for="q">Sök uppgifter</label>${icon('search')}<input id="q" name="q" type="search" placeholder="Sök bland uppgifterna" value="${esc(query)}" autocomplete="off"></form>
+      <div class="seg"><a href="${href({ done: false })}" ${showDone ? '' : 'aria-current="page"'}>Öppna</a><a href="${href({ done: true })}" ${showDone ? 'aria-current="page"' : ''}>Klara</a></div>
+    </div>
+    <div class="chips" style="margin-bottom:20px">${chip('Alla', '')}${sharedAreas().map((a) => chip(a.name, a.id)).join('')}</div>
     <section class="panel" aria-label="${showDone ? 'Klara uppgifter' : 'Öppna uppgifter, viktigast först'}">
       ${list.length ? `<ul class="rows">${list.map((t, i) => taskRow(t, { area: !area, rank: showDone || q ? 0 : i + 1, sort: !showDone && !q })).join('')}</ul>`
         : `<p class="empty">${q ? 'Inga uppgifter matchar sökningen.' : showDone ? 'Inget klart här än. Börja med det översta i Öppna.' : 'Inget öppet här. Bra jobbat.'}</p>`}
@@ -277,32 +255,29 @@ function detail(id) {
 
   const facts = [
     [t.owner ? 'Mål' : 'Område', esc(areaName(t.area_id))],
-    ['Skapad av', t.source === 'ai' ? 'Planeraren (AI)' : esc(first(t.created_by) || '–')],
+    ['Av', t.source === 'ai' ? 'Planeraren' : esc(first(t.created_by) || '–')],
     ['Skapad', esc(dayFmt.format(new Date(t.created_at)))],
     ['Status', t.done ? `Klar${t.done_by ? ' · ' + esc(first(t.done_by)) : ''}${t.done_at ? ' · ' + esc(dayFmt.format(new Date(t.done_at))) : ''}` : 'Öppen'],
   ];
   return shell(nav, `
     <a class="back" href="${backHref}">${icon('back')}${parent ? esc(parent.title) : t.owner ? 'Mitt' : 'Uppgifter'}</a>
     <div class="detail">
-      <div class="stack">
-        <div><h1>${esc(t.title)}</h1>${t.why ? `<p class="why">${esc(t.why)}</p>` : ''}</div>
-        ${t.done ? '' : `<section class="start" aria-labelledby="q-h"><span class="lbl" id="q-h">Börja här, några minuter</span><p class="step">${esc(t.quick_start || steps[0] || 'Skriv ett första litet steg under Redigera.')}</p>
-          <div class="acts"><button class="btn primary small" data-toggle-btn="${t.id}">Markera som klar</button></div></section>`}
-        ${steps.length ? `<section class="panel" aria-labelledby="s-h"><div class="panel-head"><h2 id="s-h">Steg för steg</h2></div><ol class="steps">${steps.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ol></section>` : ''}
-        ${t.parent_id ? '' : `<section class="panel" aria-labelledby="sub-h"><div class="panel-head"><h2 id="sub-h">Delsteg</h2>${subs.length ? `<span class="meta num">${subs.filter((s) => s.done).length} av ${subs.length} klara</span>` : ''}</div>
-          ${subs.length ? `<ul class="rows">${subs.map((s) => taskRow(s, { area: false, sort: true })).join('')}</ul>` : '<p class="meta">Inga delsteg. Lägg till ett om uppgiften har flera delar.</p>'}
-          <form class="inline-add" data-form="sub" data-id="${t.id}"><label class="vh" for="sub-new">Nytt delsteg</label><input class="input" id="sub-new" name="title" placeholder="Nytt delsteg…" maxlength="200" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
-        </section>`}
+      <div>
+        <h1>${esc(t.title)}</h1>${t.why ? `<p class="why">${esc(t.why)}</p>` : ''}
+        <p class="facts">${facts.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</p>
       </div>
-      <aside class="stack">
-        <section class="panel"><dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn${t.done ? '' : ' primary'}" data-toggle-btn="${t.id}">${t.done ? 'Ångra klar' : 'Klar'}</button>
-          <button class="btn" data-act="edit">Redigera</button>
-          ${confirmDelete === t.id ? `<button class="btn danger" data-act="delete" data-id="${t.id}">Ja, ta bort</button><button class="btn text" data-act="cancel-delete">Avbryt</button>` : `<button class="btn text" data-act="ask-delete" data-id="${t.id}">Ta bort</button>`}
-        </div>
-        ${t.source === 'ai' ? '<p class="meta">Skriven av planeraren. Den kan förbättra texten tills uppgiften är klar, men tar aldrig bort den.</p>' : ''}
-      </aside>
+      ${t.done ? '' : `<section class="start" aria-labelledby="q-h"><span class="lbl g" id="q-h">Börja här, några minuter</span><p class="step">${esc(t.quick_start || steps[0] || 'Skriv ett första litet steg under Redigera.')}</p></section>`}
+      ${steps.length ? `<section aria-labelledby="s-h"><h2 id="s-h" style="margin-bottom:14px">Steg för steg</h2><ol class="steps">${steps.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ol></section>` : ''}
+      ${t.parent_id ? '' : `<section class="panel" aria-labelledby="sub-h"><div class="panel-head"><h2 id="sub-h">Delsteg</h2>${subs.length ? `<span class="meta num">${subs.filter((s) => s.done).length} av ${subs.length} klara</span>` : ''}</div>
+        ${subs.length ? `<ul class="rows">${subs.map((s) => taskRow(s, { area: false, sort: true })).join('')}</ul>` : '<p class="meta">Inga delsteg. Lägg till ett om uppgiften har flera delar.</p>'}
+        <form class="inline-add" data-form="sub" data-id="${t.id}"><label class="vh" for="sub-new">Nytt delsteg</label><input class="input" id="sub-new" name="title" placeholder="Nytt delsteg" maxlength="200" autocomplete="off" required><button class="btn small" type="submit">Lägg till</button></form>
+      </section>`}
+      <div class="acts">
+        <button class="btn${t.done ? '' : ' primary'}" data-toggle-btn="${t.id}">${t.done ? 'Ångra klar' : 'Markera som klar'}</button>
+        <button class="btn" data-act="edit">Redigera</button>
+        ${confirmDelete === t.id ? `<button class="btn danger" data-act="delete" data-id="${t.id}">Ja, ta bort</button><button class="btn text" data-act="cancel-delete">Avbryt</button>` : `<button class="btn text" data-act="ask-delete" data-id="${t.id}">Ta bort</button>`}
+      </div>
+      ${t.source === 'ai' ? '<p class="meta">Skriven av planeraren. Den kan förbättra texten tills uppgiften är klar, men tar aldrig bort den.</p>' : ''}
     </div>`);
 }
 
@@ -381,9 +356,9 @@ function planner() {
       <button class="btn primary" data-act="plan" ${busy ? 'disabled' : ''}>Planera nu</button></div>
     <div class="grid top-aligned">
       ${questionsPanel()}
-      <section class="panel s8" aria-labelledby="log-h">
-        <div class="panel-head"><h2 id="log-h">Logg</h2><span class="meta num">${runs.length} körningar</span></div>
-        ${runs.length ? `<ul class="rows">${runs.map((r) => `<li class="row" style="grid-template-columns:1fr auto">
+      <section class="panel s12" aria-labelledby="log-h">
+        <div class="panel-head"><h2 id="log-h">Senaste körningarna</h2><span class="meta num">${runs.length}</span></div>
+        ${runs.length ? `<ul class="rows">${runs.slice(0, 8).map((r) => `<li class="row" style="grid-template-columns:1fr auto">
           <div class="t"><b>${esc(r.ok ? r.summary : 'Körningen misslyckades')}</b>
             ${r.ok && r.changes?.added?.length ? `<span class="meta">La till: ${r.changes.added.map(esc).join(', ')}</span>` : ''}
             ${r.ok && r.changes?.reordered ? `<span class="meta num">Ändrade ordningen på ${r.changes.reordered} uppgifter</span>` : ''}
@@ -391,20 +366,23 @@ function planner() {
           <span class="side-n">${esc(shortFmt.format(new Date(r.ran_at)))}${r.trigger === 'manual' ? ' · manuellt' : ''}</span></li>`).join('')}</ul>`
           : '<p class="empty">Inga körningar än.</p>'}
       </section>
-      <div class="stack s4">
-        <section class="panel" aria-labelledby="focus-h">
+    </div>
+    <details class="more">
+      <summary>Vad planeraren vet och följer</summary>
+      <div class="grid top-aligned">
+        <section class="panel s4" aria-labelledby="focus-h">
           <div class="panel-head"><h2 id="focus-h">Huvudstapeln följer</h2></div>
-          <div class="chips"><button class="chip" aria-pressed="${s.focus_phase === 'launch'}" data-act="focus" data-v="launch">Lansering</button><button class="chip" aria-pressed="${s.focus_phase === 'growth'}" data-act="focus" data-v="growth">Tillväxt</button></div>
-          <p class="meta" style="margin-top:10px">Byt till Tillväxt efter lanseringen, så pekar stapeln och planeraren mot intäkter och uppdateringar.</p>
+          <div class="seg"><button aria-pressed="${s.focus_phase === 'launch'}" data-act="focus" data-v="launch">Lansering</button><button aria-pressed="${s.focus_phase === 'growth'}" data-act="focus" data-v="growth">Tillväxt</button></div>
+          <p class="meta" style="margin-top:12px">Byt till Tillväxt efter lanseringen, så pekar stapeln och planeraren mot intäkter och uppdateringar.</p>
         </section>
-        <form class="panel form" data-form="brief" aria-labelledby="brief-h">
+        <form class="panel form s8" data-form="brief" aria-labelledby="brief-h">
           <div class="panel-head" style="margin:0"><h2 id="brief-h">Det planeraren vet</h2></div>
           <p class="meta">Läget, målen och det som är viktigt för er. Uppdatera när något ändras.</p>
           <label class="vh" for="brief">Brief</label><textarea class="input" id="brief" name="brief" rows="12">${esc(s.brief)}</textarea>
           <div class="acts"><button class="btn" type="submit">Spara</button></div>
         </form>
       </div>
-    </div>`);
+    </details>`);
 }
 
 function hormozi() {
@@ -466,21 +444,10 @@ async function enablePush() {
 }
 
 // ---------- settings (this device only) ----------
-const GLASS_KEY = 'gw-hq-glass';
-const glassNow = () => Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glass')) * 100) || 0;
 function settings() {
-  const g = glassNow();
   return shell('installningar', `
-    <div class="title-row"><div><h1>Inställningar</h1><p class="sub">Gäller bara den här enheten.</p></div></div>
-    <div class="grid top-aligned">
-      <section class="panel s6" aria-labelledby="look-h">
-        <div class="panel-head"><h2 id="look-h">Utseende</h2></div>
-        <div class="glass-row">
-          <label for="glass">Glas</label><output for="glass" id="glass-out" class="num">${g} %</output>
-          <input class="range" type="range" id="glass" min="0" max="100" step="1" value="${g}" data-glass>
-        </div>
-        <p class="meta" style="margin-top:10px">0 % är helt mörkt och platt. Högre värden gör panelerna genomskinliga och suddiga, som glas.</p>
-      </section>
+    <div class="title-row"><div><h1>Inställningar</h1><p class="sub">Notiser och ditt konto.</p></div></div>
+    <div class="grid top-aligned settings">
       <section class="panel s6" aria-labelledby="push-h">
         <div class="panel-head"><h2 id="push-h">Notiser</h2><span class="meta">${'Notification' in window && Notification.permission === 'granted' ? 'På' : 'Av'}</span></div>
         <p class="meta">Påminnelser om uppgifter 07:15 och 13:15${challenger() ? ', och från Hormozi-timern: efter 2 timmar utan paus och efter 1 timme utan jobb (07–22)' : ''}.</p>
@@ -560,13 +527,6 @@ app.addEventListener('keydown', (e) => {
   saveOrder(li);
 });
 
-app.addEventListener('input', (e) => {
-  if (!e.target.matches('[data-glass]')) return;
-  const v = e.target.value;
-  document.documentElement.style.setProperty('--glass', v / 100);
-  document.getElementById('glass-out').textContent = `${v} %`;
-  try { localStorage.setItem(GLASS_KEY, v); } catch {}
-});
 const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
 app.addEventListener('change', (e) => {
