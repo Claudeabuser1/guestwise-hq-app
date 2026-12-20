@@ -1,0 +1,71 @@
+/* Guestwise design system: tokens. One source for the website, dashboard, HQ, ads and video.
+   Rule (from the colour video): neutrals do the work. Blue is the one colour for what to press or look at.
+   Yellow is only for rating stars and small sparks. Red and green only mean bad and good.
+   Dark is the default; add data-theme="light" to <html> (or any element) for light. data-gw="film" = ads and video. */
+
+:root {
+  /* palette: raw values, never use these directly in a page, use the roles below */
+  --gw-blue: #0c5ff5; --gw-blue-hover: #0a4fd0; --gw-blue-bright: #3d80ff;
+  --gw-sky: #8fc3ff; --gw-pale: #c9d8ff; --gw-yellow: #fdc200;
+  --gw-green: #16a34a; --gw-green-bright: #4ade80; --gw-red: #dc2626; --gw-red-bright: #ff7a6e;
+  --gw-grey-0: #ffffff; --gw-grey-50: #fafafa; --gw-grey-100: #f2f2f2; --gw-grey-200: #e6e6e6; --gw-grey-300: #d4d4d4;
+  --gw-grey-400: #a3a3a3; --gw-grey-500: #737373; --gw-grey-600: #5c5c5c; --gw-grey-700: #3a3a3a;
+  --gw-grey-800: #262626; --gw-grey-850: #1c1c1c; --gw-grey-900: #121212; --gw-grey-950: #0a0a0a; --gw-grey-1000: #000000;
+
+  /* type */
+  --gw-font: "Inter Tight", system-ui, -apple-system, sans-serif;
+  --gw-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --gw-text-xs: 12px; --gw-text-sm: 14px; --gw-text-base: 16px; --gw-text-lg: 19px;
+  --gw-h4: 22px; --gw-h3: 28px; --gw-h2: clamp(32px, 4.4vw, 52px); --gw-h1: clamp(42px, 7vw, 88px);
+  --gw-display: clamp(56px, 10vw, 136px);
+  --gw-heading-weight: 600; --gw-heading-tracking: -0.035em; --gw-heading-leading: 1.02;
+
+  /* shape and space */
+  --gw-r-sm: 8px; --gw-r: 14px; --gw-r-lg: 22px; --gw-r-pill: 999px;
+  --gw-s1: 4px; --gw-s2: 8px; --gw-s3: 12px; --gw-s4: 16px; --gw-s5: 24px; --gw-s6: 32px; --gw-s7: 48px; --gw-s8: 64px; --gw-s9: 96px;
+
+  /* motion */
+  --gw-ease: cubic-bezier(.2, .7, .2, 1); --gw-fast: 150ms; --gw-mid: 300ms; --gw-slow: 700ms;
+
+  /* expression: glows and the one gradient, for heroes, ads and video only */
+  --gw-glow-1: var(--gw-blue-bright); --gw-glow-2: var(--gw-sky); --gw-glow-3: var(--gw-pale);
+  --gw-glow-strength: .35;
+  --gw-grad: linear-gradient(100deg, var(--gw-sky), var(--gw-blue-bright) 55%, var(--gw-blue));
+}
+
+/* roles, dark (default) */
+:root, [data-theme="dark"] {
+  --gw-bg: var(--gw-grey-1000); --gw-surface: var(--gw-grey-900); --gw-raised: var(--gw-grey-850); --gw-hover: var(--gw-grey-800);
+  --gw-line: var(--gw-grey-800);
+  --gw-ink: var(--gw-grey-0); --gw-muted: var(--gw-grey-400); --gw-meta: #8a8a8a;
+  --gw-accent: var(--gw-blue); --gw-accent-hover: var(--gw-blue-bright); --gw-accent-ink: #ffffff;
+  --gw-mark: var(--gw-blue-bright); /* accent as text, lines, icons, chart bars on the background */
+  --gw-accent-soft: rgb(61 128 255 / .16);
+  --gw-star: var(--gw-yellow); --gw-good: var(--gw-green-bright); --gw-bad: var(--gw-red-bright);
+  --gw-shadow: 0 24px 60px -24px rgb(0 0 0 / .7);
+  color-scheme: dark;
+}
+
+/* roles, light */
+[data-theme="light"] {
+  --gw-bg: var(--gw-grey-50); --gw-surface: var(--gw-grey-0); --gw-raised: var(--gw-grey-100); --gw-hover: var(--gw-grey-200);
+  --gw-line: var(--gw-grey-200);
+  --gw-ink: var(--gw-grey-950); --gw-muted: var(--gw-grey-600); --gw-meta: var(--gw-grey-500);
+  --gw-accent: var(--gw-blue); --gw-accent-hover: var(--gw-blue-hover); --gw-accent-ink: #ffffff;
+  --gw-mark: var(--gw-blue);
+  --gw-accent-soft: rgb(12 95 245 / .09);
+  --gw-star: var(--gw-yellow); --gw-good: var(--gw-green); --gw-bad: var(--gw-red);
+  --gw-shadow: 0 24px 60px -24px rgb(12 40 110 / .28);
+  color-scheme: light;
+}
+
+/* film: ads, video and social. Darker, bigger type, stronger glow, slower motion. Always dark. */
+[data-gw="film"] {
+  --gw-bg: var(--gw-grey-1000); --gw-surface: var(--gw-grey-950); --gw-raised: var(--gw-grey-900); --gw-line: var(--gw-grey-850);
+  --gw-ink: var(--gw-grey-0); --gw-muted: var(--gw-grey-400);
+  --gw-h4: 30px; --gw-h3: 44px; --gw-h2: clamp(48px, 6vw, 84px); --gw-h1: clamp(64px, 10vw, 140px); --gw-display: clamp(80px, 14vw, 200px);
+  --gw-heading-tracking: -0.045em; --gw-heading-leading: .95;
+  --gw-glow-strength: .6;
+  --gw-mid: 600ms; --gw-slow: 1200ms; --gw-ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
